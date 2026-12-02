@@ -30,7 +30,6 @@ function Config() {
 
     useEffect(() => {
         document.documentElement.setAttribute("data-theme", colorMode);
-        localStorage.setItem(STORAGE_KEYS.colorMode, colorMode);
     }, [colorMode]);
 
     useEffect(() => {
@@ -42,6 +41,15 @@ function Config() {
        2. HANDLERS
        ========================================================= */
 
+    useEffect(() => () => {
+        const savedMode = localStorage.getItem(STORAGE_KEYS.colorMode);
+        const savedText = Number(localStorage.getItem(STORAGE_KEYS.textSize));
+        const modeToRestore = savedMode === "light" || savedMode === "dark" ? savedMode : "dark";
+        const textToRestore = savedText >= 80 && savedText <= 130 ? savedText : 100;
+
+        document.documentElement.setAttribute("data-theme", modeToRestore);
+        document.documentElement.style.setProperty("--cfg-text-scale", String(textToRestore / 100));
+    }, []);
     const handleColorModeChange = (nextMode) => {
         if (nextMode === "light" || nextMode === "dark") {
             setColorMode(nextMode);

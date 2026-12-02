@@ -4,7 +4,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL } from "../../services/api";
+import { api } from "../../services/api";
 import "../../styles/interfaces_navbar/registro.css";
 
 const STORAGE_KEYS = {
@@ -96,46 +96,12 @@ function FormularioRegi() {
         setCargando(true);
 
         try {
-            const respuesta = await fetch(
-                `${API_URL}/api/usuarios/registro`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        nombre: usuario,
-                        correo: correo,
-                        password: contrasena
-                    })
-                }
-            );
-
-            const datos = await respuesta.json();
-
-            if (!respuesta.ok) {
-                setError(
-                    datos.detail || "No se pudo crear la cuenta."
-                );
-                return;
-            }
-
-            setMensaje("Cuenta creada correctamente.");
-            console.log("Usuario creado:", datos);
-
-            setUsuario("");
-            setCorreo("");
-            setContrasena("");
-            setConfirmarContrasena("");
-
-            setTimeout(() => {
-                navigate("/iniciar-sesion");
-            }, 1500);
+            await api.register({ nombre: usuario, correo, password: contrasena });
+            await api.login(correo, contrasena);
+            navigate("/perfil");
         } catch (err) {
             console.error("Error al conectar con el backend:", err);
-            setError(
-                "No se pudo conectar con el servidor. Verifica que FastAPI esté ejecutándose."
-            );
+            setError(err.message || "No se pudo conectar con el servidor.");
         } finally {
             setCargando(false);
         }

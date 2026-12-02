@@ -1,19 +1,27 @@
-from datetime import date
 from pydantic import BaseModel, ConfigDict
+from datetime import datetime
 
 
-class FavoritoBase(BaseModel):
-    nombre_favorito: str | None = None
-    fk_id_usuario: int
+# =============================================================
+# FAVORITE CREATION
+# =============================================================
+
+class FavoritoCreate(BaseModel):
+
     fk_id_pista: int
 
 
-class FavoritoCreate(FavoritoBase):
-    pass
+# =============================================================
+# FAVORITE RESPONSE
+# =============================================================
 
+class FavoritoResponse(BaseModel):
 
-class FavoritoResponse(FavoritoBase):
     id_favorito: int
-    fecha_agregado_favorito: date | None = None
+    fk_id_usuario: int
+    fk_id_pista: int
+    fecha_agregado: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True
+    )

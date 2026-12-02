@@ -1,199 +1,125 @@
 import { useState } from "react";
-
-import "../../styles/interfaces_navbar/configAlbum.css";
-
 import albumTexture from "../../assets/img/Albumes/Album.png";
 
+function CrearAlbum({ onClose, onCreate }) {
+    const [tituloAlbum, setTituloAlbum] = useState("");
+    const [texture, setTexture] = useState(albumTexture);
+    const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
-// =========================================
-// CREAR ÁLBUM
-// =========================================
-
-function CrearAlbum({
-    onClose,
-    onCreate
-}) {
-
-    const [name, setName] = useState("");
-
-    const [image, setImage] = useState(
-        albumTexture
-    );
-
-
-    // =========================================
-    // CAMBIAR IMAGEN
-    // =========================================
-
-    const handleImageChange = (event) => {
-
-        const file = event.target.files[0];
-
-        if (!file) {
-            return;
-        }
-
-        const imageURL =
-            URL.createObjectURL(file);
-
-        setImage(imageURL);
-
+    const handleCoverChange = (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result === "string") {
+                setTexture(reader.result);
+            }
+        };
+        reader.readAsDataURL(file);
     };
 
-
-    // =========================================
-    // CREAR ÁLBUM
-    // =========================================
-
-    const handleCreate = () => {
-
-        if (!name.trim()) {
-
-            alert(
-                "Escribe un nombre para el álbum."
-            );
-
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        const trimmed = tituloAlbum.trim();
+        if (!trimmed) {
+            setError("Escribe un nombre para tu nueva playlist.");
             return;
         }
-
-
-        onCreate({
-
-            titulo_album: name.trim(),
-
-            descripcion_album:
-                "Mi nuevo álbum",
-
-            fecha_lanzamiento: null,
-
-            texture: image
-
-        });
-
+        setSubmitting(true);
+        setError("");
+        try {
+            await onCreate?.({
+                titulo_album: trimmed,
+                texture
+            });
+        } catch (err) {
+            setError(err?.message || "No se pudo crear la playlist.");
+        } finally {
+            setSubmitting(false);
+        }
     };
-
 
     return (
-
-        <div className="config-album-overlay">
-
-            <div className="config-album-window create-album-window">
-
-                {/* =================================
-                    HEADER
-                    ================================= */}
-
-                <div className="config-album-header">
-
+        <div
+            className="album-modal-backdrop"
+            role="presentation"
+            onClick={onClose}
+        >
+            <div
+                className="album-modal-card album-create-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Crear nueva playlist"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="album-modal-header">
                     <div>
-
-                        <span className="config-album-label">
-                            NUEVO ÁLBUM
-                        </span>
-
-                        <h2>
-                            CREAR ÁLBUM
-                        </h2>
-
+                        <span className="album-modal-eyebrow">NUEVA COLECCIÓN</span>
+                        <h3>CREAR PLAYLIST</h3>
                     </div>
-
                     <button
                         type="button"
-                        className="config-album-close"
+                        className="album-modal-close"
                         onClick={onClose}
+                        aria-label="Cerrar ventana"
                     >
                         ×
                     </button>
-
                 </div>
 
-
-                {/* =================================
-                    CUERPO
-                    ================================= */}
-
-                <div className="create-album-body">
-
-                    {/* PREVISUALIZACIÓN */}
-
-                    <div
-                        className="create-album-preview"
-                        style={{
-                            backgroundImage:
-                                `url(${image})`
-                        }}
-                    >
-
-                     
-
+                <form onSubmit={handleSubmit} className="album-config-form">
+                    <div className="album-config-preview-row">
+                        <img
+                            src={texture || albumTexture}
+                            alt="Portada de playlist"
+                            className="album-config-preview"
+                        />
+                        <label className="album-upload-cover-btn">
+                            Elegir portada
+                            <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleCoverChange}
+                                style={{ display: "none" }}
+                            />
+                        </label>
                     </div>
 
-
-                    {/* IMAGEN */}
-
-                    <label className="config-album-upload">
-
-                        SELECCIONAR IMAGEN
-
+                    <label className="album-field-label">
+                        Nombre de la playlist
                         <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageChange}
+                            type="text"
+                            value={tituloAlbum}
+                            onChange={(e) => setTituloAlbum(e.target.value)}
+                            placeholder="Ej. Synthwave, Gym, Chill..."
+                            maxLength={80}
+                            autoFocus
                         />
-
                     </label>
 
+                    {error && <p className="album-error-text">{error}</p>}
 
-                    {/* NOMBRE */}
-
-                    <label className="create-album-label">
-
-                        NOMBRE DEL ÁLBUM
-
-                    </label>
-
-                    <input
-                        className="create-album-input"
-                        type="text"
-                        value={name}
-                        onChange={(event) =>
-                            setName(event.target.value)
-                        }
-                        placeholder="Ej: Mis mejores canciones"
-                        maxLength={40}
-                    />
-
-                </div>
-
-
-                {/* =================================
-                    FOOTER
-                    ================================= */}
-
-                <div className="config-album-footer">
-
-                    <button
-                        type="button"
-                        className="config-album-cancel"
-                        onClick={onClose}
-                    >
-                        CANCELAR
-                    </button>
-
-                    <button
-                        type="button"
-                        className="config-album-save"
-                        onClick={handleCreate}
-                    >
-                        CREAR ÁLBUM
-                    </button>
-
-                </div>
-
+                    <div className="album-modal-actions">
+                        <button
+                            type="button"
+                            className="album-cancel-btn"
+                            onClick={onClose}
+                            disabled={submitting}
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="submit"
+                            className="album-save-btn"
+                            disabled={submitting}
+                        >
+                            {submitting ? "Creando..." : "Crear playlist"}
+                        </button>
+                    </div>
+                </form>
             </div>
-
         </div>
-
     );
 }
 

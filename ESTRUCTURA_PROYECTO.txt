@@ -1,0 +1,192 @@
+﻿# ESTRUCTURA REAL DE AETHEL MUSIC
+|-- BackEnd
+|   |-- Controllers
+|   |   |-- __init__.py
+|   |   |-- admin_usuario_controller.py
+|   |   |-- auth_controller.py
+|   |   |-- configuracion_controller.py
+|   |   |-- efecto_controller.py
+|   |   |-- favorito_controller.py
+|   |   |-- grabacion_controller.py
+|   |   |-- pad_controller.py
+|   |   |-- pista_controller.py
+|   |   |-- playlist_controller.py
+|   |   |-- playlist_pista_controller.py
+|   |   \-- usuario_controller.py
+|   |-- Core
+|   |   |-- __init__.py
+|   |   |-- config.py
+|   |   |-- dependencies.py
+|   |   \-- security.py
+|   |-- db
+|   |   |-- __init__.py
+|   |   |-- database.py
+|   |   \-- database.sql
+|   |-- Models
+|   |   |-- __init__.py
+|   |   |-- configuracion.py
+|   |   |-- efecto.py
+|   |   |-- favorito.py
+|   |   |-- grabacion.py
+|   |   |-- pad.py
+|   |   |-- pista.py
+|   |   |-- playlist.py
+|   |   |-- playlist_pista.py
+|   |   \-- usuario.py
+|   |-- Routes
+|   |   |-- __init__.py
+|   |   |-- admin_usuario_routes.py
+|   |   |-- auth_routes.py
+|   |   |-- configuracion_routes.py
+|   |   |-- efecto_routes.py
+|   |   |-- favorito_routes.py
+|   |   |-- grabacion_routes.py
+|   |   |-- pad_routes.py
+|   |   |-- pista_routes.py
+|   |   |-- playlist_pista_routes.py
+|   |   |-- playlist_routes.py
+|   |   \-- usuario_routes.py
+|   |-- Schemas
+|   |   |-- __init__.py
+|   |   |-- configuracion.py
+|   |   |-- efecto.py
+|   |   |-- favorito.py
+|   |   |-- grabacion.py
+|   |   |-- pad.py
+|   |   |-- pista.py
+|   |   |-- playlist.py
+|   |   |-- playlist_pista.py
+|   |   \-- usuario.py
+|   |-- Services
+|   |   |-- __init__.py
+|   |   |-- admin_usuario_service.py
+|   |   |-- auth_service.py
+|   |   |-- configuracion_service.py
+|   |   |-- efecto_service.py
+|   |   |-- favorito_service.py
+|   |   |-- grabacion_service.py
+|   |   |-- pad_service.py
+|   |   |-- pista_service.py
+|   |   |-- playlist_pista_service.py
+|   |   |-- playlist_service.py
+|   |   \-- usuario_service.py
+|   |-- Storage
+|   |   |-- covers
+|   |   |-- effects
+|   |   |-- music
+|   |   \-- recordings
+|   |-- Utils
+|   |   |-- __init__.py
+|   |   |-- audio_validator.py
+|   |   |-- auth.py
+|   |   \-- file_manager.py
+|   |-- .env
+|   |-- .env.example
+|   |-- .gitignore
+|   |-- main.py
+|   \-- requirements.txt
+|-- FrontEnd
+|   |-- src
+|   |   |-- assets
+|   |   |   \-- img
+|   |   |       |-- Albumes
+|   |   |       |   |-- Album.png
+|   |   |       |   |-- Favoritas.png
+|   |   |       |   \-- more.png
+|   |   |       |-- configuracion
+|   |   |       |   \-- settings_cons.png
+|   |   |       |-- DJ_icons
+|   |   |       |   |-- atrasar.png
+|   |   |       |   |-- delantar.png
+|   |   |       |   |-- efectos.png
+|   |   |       |   |-- note.png
+|   |   |       |   |-- noteondo.png
+|   |   |       |   |-- pausa_blanco.png
+|   |   |       |   |-- resume.png
+|   |   |       |   \-- shuffle.png
+|   |   |       |-- navbar
+|   |   |       |   |-- carp.png
+|   |   |       |   |-- config.png
+|   |   |       |   |-- consol.png
+|   |   |       |   |-- home.png
+|   |   |       |   \-- usuario.png
+|   |   |       |-- reproductor_icons
+|   |   |       |   |-- adelante.png
+|   |   |       |   |-- adelante15.png
+|   |   |       |   |-- atras.png
+|   |   |       |   |-- atras15.png
+|   |   |       |   |-- favoritos.png
+|   |   |       |   |-- notfound.png
+|   |   |       |   |-- pausa.png
+|   |   |       |   |-- play.png
+|   |   |       |   \-- repetir.png
+|   |   |       |-- logoblanco.png
+|   |   |       |-- Logotext.png
+|   |   |       \-- Logotri.png
+|   |   |-- components
+|   |   |   |-- albumes
+|   |   |   |   |-- configuraciondelAlbum.jsx
+|   |   |   |   |-- crearAlbum.jsx
+|   |   |   |   |-- favoritos.jsx
+|   |   |   |   |-- listacanciones.jsx
+|   |   |   |   |-- listadeAlbums.jsx
+|   |   |   |   \-- seleccionar.jsx
+|   |   |   |-- configuracion
+|   |   |   |   \-- personalizar.jsx
+|   |   |   |-- consola
+|   |   |   |   |-- deckA.jsx
+|   |   |   |   |-- deckB.jsx
+|   |   |   |   |-- EffectManagerModal.jsx
+|   |   |   |   \-- mixer.jsx
+|   |   |   |-- registro
+|   |   |   |   |-- formularioini.jsx
+|   |   |   |   \-- formularioregi.jsx
+|   |   |   |-- filter.jsx
+|   |   |   |-- List.jsx
+|   |   |   \-- Navbar.jsx
+|   |   |-- hooks
+|   |   |   \-- useLibrary.js
+|   |   |-- pages
+|   |   |   |-- albumes.jsx
+|   |   |   |-- config.jsx
+|   |   |   |-- consol.jsx
+|   |   |   |-- home.jsx
+|   |   |   |-- iniciar_sesion.jsx
+|   |   |   |-- perfil.jsx
+|   |   |   |-- registro.jsx
+|   |   |   \-- usuario.jsx
+|   |   |-- services
+|   |   |   \-- api.js
+|   |   |-- styles
+|   |   |   |-- interfaces_navbar
+|   |   |   |   |-- albumes.css
+|   |   |   |   |-- config.css
+|   |   |   |   |-- configAlbum.css
+|   |   |   |   |-- consol.css
+|   |   |   |   |-- home.css
+|   |   |   |   |-- iniciar_sesion.css
+|   |   |   |   |-- list.css
+|   |   |   |   |-- perfil.css
+|   |   |   |   |-- registro.css
+|   |   |   |   |-- usuario.css
+|   |   |   |   \-- ventanasflotantes.css
+|   |   |   |-- App.css
+|   |   |   |-- light-theme.css
+|   |   |   |-- list-groups.css
+|   |   |   |-- modals.css
+|   |   |   |-- Navbar.css
+|   |   |   \-- sidebars.css
+|   |   |-- App.jsx
+|   |   |-- index.css
+|   |   \-- main.jsx
+|   |-- .gitignore
+|   |-- eslint.config.js
+|   |-- index.html
+|   |-- INTEGRACION_BACKEND.md
+|   |-- package.json
+|   |-- package-lock.json
+|   |-- README.md
+|   \-- vite.config.js
+|-- .gitattributes
+|-- .gitignore
+\-- ESTRUCTURA_PROYECTO.txt

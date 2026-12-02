@@ -1,19 +1,45 @@
-from datetime import date
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from datetime import datetime
+from typing import Optional
 
 
-class PlaylistBase(BaseModel):
-    nombre_playlist: str
-    descripcion_playlist: str | None = None
-    fk_id_usuario: int
+# =============================================================
+# PLAYLIST CREATION
+# =============================================================
+
+class PlaylistCreate(BaseModel):
+
+    nombre: str = Field(
+        min_length=1,
+        max_length=150
+    )
 
 
-class PlaylistCreate(PlaylistBase):
-    pass
+# =============================================================
+# PLAYLIST UPDATE
+# =============================================================
+
+class PlaylistUpdate(BaseModel):
+
+    nombre: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=150
+    )
 
 
-class PlaylistResponse(PlaylistBase):
+# =============================================================
+# PLAYLIST RESPONSE
+# =============================================================
+
+class PlaylistResponse(BaseModel):
+
     id_playlist: int
-    fecha_creacion_playlist: date | None = None
+    fk_id_usuario: int
+    nombre: str
+    portada_tipo: Optional[str] = None
+    fecha_creacion: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True
+    )

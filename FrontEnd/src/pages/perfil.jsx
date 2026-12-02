@@ -4,8 +4,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch } from "../services/api";
 import "../styles/interfaces_navbar/perfil.css";
+import { api, clearAudioCache, loadProfilePhotoUrl } from "../services/api";
 
 const STORAGE_KEYS = {
     colorMode: "aethel_color_mode",
@@ -16,6 +16,8 @@ const STORAGE_KEYS = {
 function Perfil() {
     const navigate = useNavigate();
     const avatarInputRef = useRef(null);
+    const profilePhotoUrlRef = useRef("");
+    const [photoError, setPhotoError] = useState("");
 
     const [colorMode, setColorMode] = useState(() => {
         const saved = localStorage.getItem(STORAGE_KEYS.colorMode);
@@ -77,43 +79,56 @@ function Perfil() {
     }, []);
 
     useEffect(() => {
-        let activo = true;
+        let active = true;
+        let cachedUser = {};
+        try {
+            cachedUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.usuario) || "{}");
+            setUsuario({
+                nombre: cachedUser.nombre_usuario || cachedUser.nombre || "",
+                correo: cachedUser.correo_usuario || cachedUser.correo || "",
+                foto: cachedUser.foto || ""
+            });
+        } catch {
+            cachedUser = {};
+        }
 
-        const cargarPerfil = async () => {
-            const token = localStorage.getItem("token");
-            if (!token) {
-                navigate("/iniciar-sesion", { replace: true });
-                return;
-            }
-
+        const loadProfile = async () => {
             try {
-                const response = await apiFetch("/api/usuarios/perfil");
-                const datos = await response.json().catch(() => ({}));
+                let profile = await api.profile();
 
-                if (!response.ok) {
-                    if (activo) navigate("/iniciar-sesion", { replace: true });
+                // Migra la foto local de una sesión anterior si todavía no existe en el servidor.
+                if (!profile.foto_perfil_tipo && !profile.ruta_foto_perfil && cachedUser.foto?.startsWith("data:image/")) {
+                    const imageBlob = await (await fetch(cachedUser.foto)).blob();
+                    const extension = imageBlob.type.split("/")[1] || "png";
+                    await api.updateProfilePhoto(new File([imageBlob], `avatar.${extension}`, { type: imageBlob.type }));
+                    profile = await api.profile();
+                }
+
+                const photoUrl = profile.foto_perfil_tipo || profile.ruta_foto_perfil ? await loadProfilePhotoUrl() : "";
+                if (!active) {
+                    if (photoUrl) URL.revokeObjectURL(photoUrl);
                     return;
                 }
 
-                if (activo) {
-                    setUsuario({
-                        nombre: datos.nombre || "",
-                        correo: datos.correo || "",
-                        foto: datos.ruta_foto_perfil || ""
-                    });
-                    localStorage.setItem(STORAGE_KEYS.usuario, JSON.stringify(datos));
-                }
+                profilePhotoUrlRef.current = photoUrl;
+                setUsuario({
+                    nombre: profile.nombre || "",
+                    correo: profile.correo || "",
+                    foto: photoUrl
+                });
+                localStorage.setItem(STORAGE_KEYS.usuario, JSON.stringify(profile));
             } catch (error) {
-                console.error("No se pudo verificar la sesión:", error);
-                if (activo) navigate("/iniciar-sesion", { replace: true });
+                console.error("No se pudo cargar el perfil desde el servidor:", error);
             }
         };
 
-        cargarPerfil();
+        loadProfile();
         return () => {
-            activo = false;
+            active = false;
+            if (profilePhotoUrlRef.current) URL.revokeObjectURL(profilePhotoUrlRef.current);
+            profilePhotoUrlRef.current = "";
         };
-    }, [navigate]);
+    }, []);
 
 
     /* =========================================================
@@ -124,48 +139,59 @@ function Perfil() {
         avatarInputRef.current?.click();
     };
 
-    const handleAvatarChange = (event) => {
+    const handleAvatarChange = async (event) => {
         const file = event.target.files?.[0];
+        event.target.value = "";
         if (!file || !file.type.startsWith("image/")) return;
 
-        const reader = new FileReader();
-        reader.onload = () => {
-            const nextPhoto = typeof reader.result === "string" ? reader.result : "";
-            if (!nextPhoto) return;
+        setPhotoError("");
+        try {
+            const savedPhoto = await api.updateProfilePhoto(file);
+            const nextPhoto = await loadProfilePhotoUrl();
+            if (!nextPhoto) throw new Error("No se pudo mostrar la foto guardada.");
 
-            setUsuario((prev) => ({
-                ...prev,
-                foto: nextPhoto
-            }));
+            const previousPhoto = profilePhotoUrlRef.current;
+            profilePhotoUrlRef.current = nextPhoto;
+            setUsuario((prev) => ({ ...prev, foto: nextPhoto }));
 
-            try {
-                const rawSaved = localStorage.getItem(STORAGE_KEYS.usuario);
-                const parsed = rawSaved ? JSON.parse(rawSaved) : {};
-                localStorage.setItem(
-                    STORAGE_KEYS.usuario,
-                    JSON.stringify({
-                        ...parsed,
-                        foto: nextPhoto,
-                        foto_perfil: nextPhoto
-                    })
-                );
-            } catch (error) {
-                console.error("Error al guardar la foto de perfil:", error);
-            }
-        };
+            const savedUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.usuario) || "{}");
+            delete savedUser.foto;
+            delete savedUser.foto_perfil;
+            savedUser.ruta_foto_perfil = savedPhoto.ruta_foto_perfil;
+            savedUser.foto_perfil_tipo = savedPhoto.foto_perfil_tipo;
+            localStorage.setItem(STORAGE_KEYS.usuario, JSON.stringify(savedUser));
 
-        reader.readAsDataURL(file);
-        event.target.value = "";
+            if (previousPhoto.startsWith("blob:")) URL.revokeObjectURL(previousPhoto);
+        } catch (error) {
+            console.error("Error al guardar la foto de perfil:", error);
+            setPhotoError(error.message || "No se pudo guardar la foto de perfil.");
+        }
     };
 
     const handleCerrarSesion = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("token_type");
-        localStorage.removeItem(STORAGE_KEYS.usuario);
+        window.dispatchEvent(new Event("aethel:logout"));
+        clearAudioCache();
 
-        sessionStorage.removeItem("token");
-        sessionStorage.removeItem(STORAGE_KEYS.usuario);
+        [
+            "token",
+            "aethel_access_token",
+            STORAGE_KEYS.usuario,
+            "aethel_favorites_v1",
+            "aethel_playlist_tracks_v1",
+            "aethel_album_covers_v1",
+            "aethel_playback_state_v1"
+        ].forEach((key) => localStorage.removeItem(key));
+        ["token", "aethel_access_token", STORAGE_KEYS.usuario].forEach((key) =>
+            sessionStorage.removeItem(key)
+        );
 
+        if (profilePhotoUrlRef.current.startsWith("blob:")) {
+            URL.revokeObjectURL(profilePhotoUrlRef.current);
+        }
+        profilePhotoUrlRef.current = "";
+        window.dispatchEvent(new Event("aethel:playlists-updated"));
+        window.dispatchEvent(new CustomEvent("aethel:playback-updated", { detail: null }));
+        window.dispatchEvent(new Event("aethel-auth-change"));
         navigate("/usuario");
     };
 
@@ -231,6 +257,8 @@ function Perfil() {
 
                     </div>
 
+                    {photoError && <p className="perfil-photo-error" role="alert">{photoError}</p>}
+
                     <div className="perfil-identity">
 
                         <h2>
@@ -276,3 +304,5 @@ function Perfil() {
 }
 
 export default Perfil;
+
+

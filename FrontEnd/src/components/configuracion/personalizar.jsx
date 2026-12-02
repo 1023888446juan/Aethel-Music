@@ -194,7 +194,7 @@ function Personalizar({
                 <div className="personalizar-modal-footer">
 
                     <span className="settings-status">
-                        Los cambios se aplicarán a tu interfaz.
+                        Vista previa temporal: guarda los cambios para conservarlos.
                     </span>
 
                     <div className="personalizar-actions">

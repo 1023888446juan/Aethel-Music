@@ -1,0 +1,607 @@
+/* =========================================================
+   VENTANAS FLOTANTES Y MENÚS DESPLEGABLES — AETHEL MUSIC
+   Soporta modo oscuro y modo claro (Daylight Studio Lavender)
+   ========================================================= */
+
+:root,
+:root[data-theme="dark"],
+.albumes-container[data-theme="dark"] {
+    --vf-bg: linear-gradient(155deg, rgba(25, 25, 32, 0.98), rgba(18, 19, 24, 0.99));
+    --vf-surface: rgba(255, 255, 255, 0.04);
+    --vf-surface-hover: rgba(205, 147, 252, 0.12);
+    --vf-border: rgba(205, 147, 252, 0.24);
+    --vf-border-soft: rgba(255, 255, 255, 0.08);
+    --vf-text: #ffffff;
+    --vf-text-muted: rgba(255, 255, 255, 0.55);
+    --vf-text-dim: rgba(255, 255, 255, 0.38);
+    --vf-accent: #cd93fc;
+    --vf-accent-2: #7c99f8;
+    --vf-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    --vf-input-bg: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="light"],
+.albumes-container[data-theme="light"] {
+    --vf-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.98), rgba(244, 241, 252, 0.99));
+    --vf-surface: rgba(137, 66, 214, 0.05);
+    --vf-surface-hover: rgba(137, 66, 214, 0.12);
+    --vf-border: rgba(137, 66, 214, 0.28);
+    --vf-border-soft: rgba(120, 108, 165, 0.18);
+    --vf-text: #181624;
+    --vf-text-muted: #5c5872;
+    --vf-text-dim: #8b85a3;
+    --vf-accent: #8942d6;
+    --vf-accent-2: #4a6cf7;
+    --vf-shadow: 0 24px 65px rgba(56, 38, 94, 0.18);
+    --vf-input-bg: rgba(255, 255, 255, 0.9);
+}
+
+/* =========================================================
+   1. MINI MENÚ DESPLEGABLE (SUBIR MÚSICA -> ELEGIR PLAYLIST)
+   ========================================================= */
+
+.upload-dropdown-anchor {
+    position: relative;
+    display: inline-flex;
+}
+
+.aethel-upload-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 950;
+    width: 300px;
+    max-width: calc(100vw - 36px);
+    border-radius: 16px;
+    background: var(--vf-bg);
+    border: 1px solid var(--vf-border);
+    box-shadow: var(--vf-shadow);
+    backdrop-filter: blur(16px);
+    overflow: hidden;
+    animation: vfDropdownIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vfDropdownIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.aethel-dropdown-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--vf-border-soft);
+}
+
+.aethel-dropdown-header p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--vf-text-muted);
+}
+
+.aethel-dropdown-list {
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.aethel-dropdown-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.aethel-dropdown-list::-webkit-scrollbar-thumb {
+    border-radius: 8px;
+    background: rgba(205, 147, 252, 0.35);
+}
+
+.aethel-dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--vf-text);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.aethel-dropdown-item:hover,
+.aethel-dropdown-item.is-selected {
+    background: var(--vf-surface-hover);
+    border-color: var(--vf-border);
+    transform: translateX(2px);
+}
+
+.aethel-dropdown-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    background-size: cover;
+    background-position: center;
+    border: 1px solid var(--vf-border-soft);
+}
+
+.aethel-dropdown-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.aethel-dropdown-info strong {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aethel-dropdown-info small {
+    font-size: 11px;
+    color: var(--vf-text-muted);
+}
+
+.aethel-dropdown-arrow {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--vf-accent);
+    background: var(--vf-surface);
+}
+
+.aethel-dropdown-empty {
+    padding: 16px 12px;
+    text-align: center;
+}
+
+.aethel-dropdown-empty p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--vf-text-muted);
+}
+
+.aethel-dropdown-footer {
+    padding: 10px;
+    border-top: 1px solid var(--vf-border-soft);
+    background: var(--vf-surface);
+}
+
+.aethel-dropdown-create-btn {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px dashed var(--vf-border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--vf-accent);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.aethel-dropdown-create-btn:hover {
+    background: var(--vf-surface-hover);
+    transform: translateY(-1px);
+}
+
+/* =========================================================
+   2. MODAL / VENTANA FLOTANTE DE LISTA DE CANCIONES
+   ========================================================= */
+
+.aethel-float-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background: rgba(10, 10, 16, 0.68);
+    backdrop-filter: blur(10px);
+    animation: vfFadeIn 0.22s ease;
+}
+
+@keyframes vfFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.aethel-float-window {
+    position: relative;
+    width: min(740px, 100%);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+    background: var(--vf-bg);
+    border: 1px solid var(--vf-border);
+    color: var(--vf-text);
+    box-shadow: var(--vf-shadow);
+    overflow: hidden;
+    animation: vfModalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vfModalPop {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.aethel-float-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 26px 18px;
+    border-bottom: 1px solid var(--vf-border-soft);
+}
+
+.aethel-songs-hero {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
+}
+
+.aethel-songs-cover {
+    width: 84px;
+    height: 84px;
+    border-radius: 16px;
+    flex-shrink: 0;
+    background-size: cover;
+    background-position: center;
+    border: 1px solid var(--vf-border);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="light"] .aethel-songs-cover.is-favorites-cover,
+.albumes-container[data-theme="light"] .aethel-songs-cover.is-favorites-cover {
+    filter: brightness(0) saturate(100%);
+}
+
+.aethel-songs-meta {
+    min-width: 0;
+}
+
+.aethel-float-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+    color: var(--vf-accent);
+}
+
+.aethel-songs-meta h2 {
+    margin: 4px 0;
+    font-family: "Oswald", sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--vf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aethel-songs-desc {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--vf-text-muted);
+}
+
+.aethel-songs-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--vf-surface);
+    border: 1px solid var(--vf-border-soft);
+    color: var(--vf-text-muted);
+}
+
+.aethel-float-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--vf-border-soft);
+    background: var(--vf-surface);
+    color: var(--vf-text);
+    font-size: 22px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.aethel-float-close:hover {
+    transform: scale(1.08);
+    background: var(--vf-surface-hover);
+}
+
+/* TOOLBAR */
+.aethel-songs-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 26px;
+    border-bottom: 1px solid var(--vf-border-soft);
+    background: var(--vf-surface);
+    flex-wrap: wrap;
+}
+
+.aethel-float-search {
+    flex: 1;
+    min-width: 200px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--vf-border-soft);
+    background: var(--vf-input-bg);
+    color: var(--vf-text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.aethel-float-search:focus {
+    border-color: var(--vf-accent);
+}
+
+.aethel-songs-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.aethel-btn-primary,
+.aethel-btn-secondary,
+.aethel-btn-mini {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: transform 0.2s ease, filter 0.2s ease, background 0.2s ease;
+}
+
+.aethel-btn-primary {
+    background: linear-gradient(135deg, #cd93fc, #7c99f8);
+    color: #ffffff;
+}
+
+.aethel-btn-secondary {
+    background: var(--vf-surface-hover);
+    border: 1px solid var(--vf-border);
+    color: var(--vf-text);
+}
+
+.aethel-btn-mini {
+    padding: 6px 11px;
+    background: linear-gradient(135deg, #cd93fc, #7c99f8);
+    color: #ffffff;
+}
+
+.aethel-btn-primary:hover,
+.aethel-btn-secondary:hover,
+.aethel-btn-mini:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+}
+
+/* PANEL AGREGAR EXISTENTES */
+.aethel-add-existing-box {
+    padding: 12px 26px;
+    border-bottom: 1px solid var(--vf-border-soft);
+    background: rgba(205, 147, 252, 0.05);
+}
+
+.aethel-add-existing-list {
+    margin-top: 8px;
+    max-height: 140px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.aethel-add-existing-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: var(--vf-input-bg);
+    border: 1px solid var(--vf-border-soft);
+}
+
+/* CUERPO DE CANCIONES */
+.aethel-float-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 26px 24px;
+}
+
+.aethel-float-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.aethel-float-body::-webkit-scrollbar-thumb {
+    border-radius: 10px;
+    background: rgba(205, 147, 252, 0.35);
+}
+
+.aethel-songs-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.aethel-song-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--vf-surface);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.aethel-song-row:hover {
+    background: var(--vf-surface-hover);
+    border-color: var(--vf-border-soft);
+    transform: translateX(3px);
+}
+
+.aethel-song-row.is-active {
+    background: var(--vf-surface-hover);
+    border-color: var(--vf-border);
+}
+
+.aethel-song-index {
+    width: 22px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--vf-text-dim);
+    flex-shrink: 0;
+}
+
+.aethel-song-play-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #cd93fc, #7c99f8);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.aethel-song-play-btn.is-paused {
+    background: rgba(145, 145, 160, 0.45);
+}
+
+.aethel-song-play-btn img {
+    width: 13px;
+    height: 13px;
+    object-fit: contain;
+}
+
+.aethel-song-row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.aethel-song-row-info strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aethel-song-row-info span {
+    font-size: 11px;
+    color: var(--vf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aethel-song-duration {
+    font-size: 11px;
+    color: var(--vf-text-dim);
+    flex-shrink: 0;
+}
+
+.aethel-song-remove-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(235, 87, 87, 0.35);
+    background: rgba(235, 87, 87, 0.12);
+    color: #ff7b84;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s ease;
+}
+
+.aethel-song-remove-btn:hover {
+    background: rgba(235, 87, 87, 0.24);
+}
+
+.aethel-float-empty,
+.aethel-float-error {
+    text-align: center;
+    padding: 28px 16px;
+    font-size: 13px;
+    color: var(--vf-text-muted);
+}
+
+.aethel-float-error {
+    color: #ff737c;
+}
+
+@media (max-width: 640px) {
+    .aethel-songs-hero {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .aethel-songs-cover {
+        width: 64px;
+        height: 64px;
+    }
+
+    .aethel-upload-dropdown {
+        right: auto;
+        left: 0;
+        width: 100%;
+    }
+}

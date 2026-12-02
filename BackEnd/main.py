@@ -1,53 +1,121 @@
+# =============================================================
+# AETHEL MUSIC
+# MAIN APPLICATION
+# =============================================================
+
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from Routers import usuario
-from Routers import configuracion
-from Routers import artista
-from Routers import album
-from Routers import pista
-from Routers import playlist
-from Routers import playlist_pista
-from Routers import favorito
-from Routers import historial
-from Routers import dj_seccion
-from Routers import efecto
+from Core.config import settings
+from Utils.file_manager import crear_directorios_storage
 
+from Routes.auth_routes import router as auth_router
+from Routes.usuario_routes import router as usuario_router
+from Routes.pista_routes import router as pista_router
+from Routes.playlist_routes import router as playlist_router
+from Routes.playlist_pista_routes import router as playlist_pista_router
+from Routes.favorito_routes import router as favorito_router
+from Routes.grabacion_routes import router as grabacion_router
+from Routes.efecto_routes import router as efecto_router
+from Routes.pad_routes import router as pad_router
+from Routes.admin_usuario_routes import router as admin_usuario_router
+from Routes.configuracion_routes import router as configuracion_router
+
+
+# =============================================================
+# APPLICATION LIFESPAN
+# =============================================================
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    # Inicialización del almacenamiento al arrancar
+    crear_directorios_storage()
+
+    yield
+
+
+# =============================================================
+# FASTAPI APPLICATION
+# =============================================================
 
 app = FastAPI(
-    title="Aethel Music API",
-    description="API para la gestión de música de Aethel Music",
-    version="1.0.0"
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description=(
+        "Backend de Aethel Music. "
+        "Sistema de gestión musical, playlists, "
+        "favoritos, efectos, grabaciones, "
+        "configuración y administración de usuarios."
+    ),
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan
 )
 
 
+# =============================================================
+# CORS CONFIGURATION
+# =============================================================
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-app.include_router(usuario.router)
-app.include_router(configuracion.router)
-app.include_router(artista.router)
-app.include_router(album.router)
-app.include_router(pista.router)
-app.include_router(playlist.router)
-app.include_router(playlist_pista.router)
-app.include_router(favorito.router)
-app.include_router(historial.router)
-app.include_router(dj_seccion.router)
-app.include_router(efecto.router)
+# =============================================================
+# ROUTE REGISTRATION
+# =============================================================
+
+app.include_router(auth_router)
+app.include_router(usuario_router)
+app.include_router(pista_router)
+app.include_router(playlist_router)
+app.include_router(playlist_pista_router)
+app.include_router(favorito_router)
+app.include_router(grabacion_router)
+app.include_router(efecto_router)
+app.include_router(pad_router)
+app.include_router(admin_usuario_router)
+app.include_router(configuracion_router)
 
 
-@app.get("/")
+# =============================================================
+# ROOT ENDPOINT
+# =============================================================
+
+@app.get("/", tags=["Sistema"])
 def inicio():
+
     return {
-        "mensaje": "Aethel Music API funcionando correctamente"
+        "aplicacion": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "mensaje": "Backend de Aethel Music",
+        "documentacion": "/docs",
+        "estado": "disponible"
     }
+
+
+# =============================================================
+# HEALTH ENDPOINT
+# =============================================================
+
+@app.get("/health", tags=["Sistema"])
+def health_check():
+
+    return {
+        "aplicacion": settings.APP_NAME,
+        "estado": "disponible",
+        "version": settings.APP_VERSION
+    }
+
+
+# =============================================================
+# END MAIN APPLICATION
+# =============================================================

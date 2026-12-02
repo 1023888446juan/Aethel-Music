@@ -5,13 +5,11 @@
 import { useEffect, useRef, useState } from "react";
 import atrasarIcon from "../../assets/img/DJ_icons/atrasar.png";
 import delantarIcon from "../../assets/img/DJ_icons/delantar.png";
-import efectosIcon from "../../assets/img/DJ_icons/efectos.png";
 import noteIcon from "../../assets/img/DJ_icons/note.png";
 import noteFondoIcon from "../../assets/img/DJ_icons/noteondo.png";
 import pausaIcon from "../../assets/img/DJ_icons/pausa_blanco.png";
 import resumeIcon from "../../assets/img/DJ_icons/resume.png";
 import shuffleIcon from "../../assets/img/DJ_icons/shuffle.png";
-import settingsIcon from "../../assets/img/DJ_icons/settings_cons.png";
 
 const BAR_COUNT = 58;
 const BASE_WAVE_PATTERN = Array.from({ length: BAR_COUNT }, (_, index) =>
@@ -28,37 +26,39 @@ function formatTime(seconds = 0) {
 
 function DeckA({
     song,
+    getAudioEngine = () => null,
+    onChooseSong = () => {},
     playing,
     setPlaying = () => {},
     volume,
     setVolume,
+    mixGain = 1,
     pads = [],
-    maxPads = 9,
-    onImportPadFile = () => {},
-    pad,
+    maxPads = 6,
+    onAddEffect = () => {},
+    activePads = [],
     shuffle,
     onPrevious,
     onNext,
     onTogglePlay,
     onToggleShuffle,
     onPad,
+    onPadPointerDown = () => {},
+    onPadPointerUp = () => {},
     currentTime = 0,
     setCurrentTime = () => {},
     duration = 0,
     setDuration = () => {}
 }) {
-    const [pointerAngle, setPointerAngle] = useState(0);
-    const [seekDirection, setSeekDirection] = useState("");
-    const [isHoveringDisc, setIsHoveringDisc] = useState(false);
     const [isScrubbingWave, setIsScrubbingWave] = useState(false);
     const [freqBars, setFreqBars] = useState(BASE_WAVE_PATTERN);
 
-    const fileInputRef = useRef(null);
     const waveformRef = useRef(null);
     const audioRef = useRef(null);
     const audioCtxRef = useRef(null);
     const analyserRef = useRef(null);
     const sourceNodeRef = useRef(null);
+    const gainNodeRef = useRef(null);
     const rafRef = useRef(null);
 
     const hasSong = Boolean(song);
@@ -69,7 +69,6 @@ function DeckA({
         hasSong && effectiveDuration > 0
             ? Math.min(1, Math.max(0, currentTime / effectiveDuration))
             : 0;
-    const progressDeg = progressRatio * 360;
 
     const audioSrc =
         song?.audioUrl || song?.url || song?.src || song?.previewUrl || "";
@@ -78,8 +77,14 @@ function DeckA({
         const audioEl = audioRef.current;
         if (!audioEl) return;
 
-        audioEl.volume = Math.min(1, Math.max(0, volume / 100));
-    }, [volume]);
+        const outputLevel = Math.min(1, Math.max(0, (volume / 100) * mixGain));
+        if (gainNodeRef.current && audioCtxRef.current) {
+            gainNodeRef.current.gain.setTargetAtTime(outputLevel, audioCtxRef.current.currentTime, 0.015);
+            audioEl.volume = 1;
+        } else {
+            audioEl.volume = outputLevel;
+        }
+    }, [volume, mixGain]);
 
     useEffect(() => {
         const audioEl = audioRef.current;
@@ -101,25 +106,28 @@ function DeckA({
         if (!audioEl) return;
 
         if (isSpinning && audioSrc) {
-            const AudioContextClass =
-                window.AudioContext || window.webkitAudioContext;
-
-            if (AudioContextClass && !audioCtxRef.current) {
+            const engine = getAudioEngine();
+            if (engine && !audioCtxRef.current) {
                 try {
-                    const ctx = new AudioContextClass();
+                    const { context: ctx, masterGain } = engine;
                     const analyser = ctx.createAnalyser();
+                    const outputGain = ctx.createGain();
                     analyser.fftSize = 128;
+                    outputGain.gain.value = Math.min(1, Math.max(0, (volume / 100) * mixGain));
 
                     if (!sourceNodeRef.current) {
                         sourceNodeRef.current = ctx.createMediaElementSource(audioEl);
-                        sourceNodeRef.current.connect(analyser);
-                        analyser.connect(ctx.destination);
+                        sourceNodeRef.current.connect(outputGain);
+                        outputGain.connect(analyser);
+                        analyser.connect(masterGain);
                     }
 
+                    audioEl.volume = 1;
+                    gainNodeRef.current = outputGain;
                     audioCtxRef.current = ctx;
                     analyserRef.current = analyser;
                 } catch {
-                    // Fallback visual si el audio no permite WebAudio CORS
+                    // Si Web Audio no acepta la fuente, el deck conserva su salida directa.
                 }
             }
 
@@ -131,7 +139,7 @@ function DeckA({
         } else {
             audioEl.pause();
         }
-    }, [isSpinning, audioSrc]);
+    }, [isSpinning, audioSrc, getAudioEngine]);
 
     useEffect(() => {
         let fallbackInterval = null;
@@ -267,59 +275,6 @@ function DeckA({
         seekFromWaveformClientX(e.clientX);
     };
 
-    const calculateAngleFromMouse = (e, element) => {
-        const rect = element.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const mouseX = e.clientX - centerX;
-        const mouseY = e.clientY - centerY;
-
-        let angle = Math.atan2(mouseY, mouseX) * (180 / Math.PI);
-        angle += 90;
-
-        if (angle < 0) {
-            angle += 360;
-        }
-
-        return angle;
-    };
-
-    const handleDiscMouseMove = (e) => {
-        const angle = calculateAngleFromMouse(e, e.currentTarget);
-        const delta = angle - pointerAngle;
-
-        if (Math.abs(delta) > 0.6) {
-            const wrappedDelta =
-                delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
-            setSeekDirection(wrappedDelta >= 0 ? "forward" : "backward");
-        }
-
-        setPointerAngle(angle);
-        setIsHoveringDisc(true);
-    };
-
-    const handleDiscSeek = (e) => {
-        if (!hasSong || !effectiveDuration) return;
-
-        const angle = calculateAngleFromMouse(e, e.currentTarget);
-        setPointerAngle(angle);
-
-        const percentage = angle / 360;
-        handleSeek(percentage * effectiveDuration);
-    };
-
-    const handleOpenFileDialog = () => {
-        if (pads.length >= maxPads) return;
-        fileInputRef.current?.click();
-    };
-
-    const handleFileChange = (e) => {
-        const selectedFile = e.target.files?.[0];
-        if (selectedFile) {
-            onImportPadFile(selectedFile);
-        }
-        e.target.value = "";
-    };
 
 
     /* =========================================================
@@ -352,13 +307,6 @@ function DeckA({
                 }}
             />
 
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept="audio/*"
-                className="hidden-file-input"
-                onChange={handleFileChange}
-            />
 
             {/* -------------------------------------------------
                 TÍTULO
@@ -366,9 +314,10 @@ function DeckA({
 
             <div className="deck-title">
 
-                <span>
-                    DECK A
-                </span>
+                <div className="deck-heading">
+                    <span>DECK A</span>
+                    <button type="button" className="deck-choose-song" onClick={onChooseSong}>Elegir canción</button>
+                </div>
 
                 <div className="deck-song">
 
@@ -506,90 +455,19 @@ function DeckA({
             </div>
 
 
-            {/* -------------------------------------------------
-                DISCO INTERACTIVO CON GUÍA DE DIRECCIÓN
-            ------------------------------------------------- */}
-
+            {/* Disco decorativo: gira mientras este deck reproduce */}
             <div className="vinyl-stage">
-
-                <span
-                    className={`vinyl-guide-arrow vinyl-guide-left ${
-                        seekDirection === "backward" && isHoveringDisc ? "is-active" : ""
-                    }`}
-                    aria-hidden="true"
-                >
-                    ↶
-                </span>
-
                 <div
-                    className={
-                        isSpinning
-                            ? "vinyl vinyl-spinning vinyl-interactive"
-                            : "vinyl vinyl-interactive"
-                    }
-                    onMouseMove={handleDiscMouseMove}
-                    onMouseEnter={() => setIsHoveringDisc(true)}
-                    onMouseLeave={() => {
-                        setIsHoveringDisc(false);
-                        setSeekDirection("");
-                    }}
-                    onClick={handleDiscSeek}
-                    title={
-                        hasSong
-                            ? "Mueve o haz clic alrededor del disco para avanzar o retroceder"
-                            : "Selecciona una canción para activar el disco"
-                    }
-                >
-
-                    <div
-                        className={`vinyl-progress ${
-                            !hasSong ? "is-empty" : ""
-                        }`}
-                        style={{
-                            transform: hasSong
-                                ? `rotate(${progressDeg}deg)`
-                                : "rotate(0deg)"
-                        }}
-                    ></div>
-
-                    <div
-                        className={`vinyl-mouse-guide ${
-                            isHoveringDisc ? "is-visible" : ""
-                        }`}
-                        style={{
-                            transform: `translate(-50%, -50%) rotate(${pointerAngle}deg)`
-                        }}
-                    >
-                        <span className="vinyl-mouse-chevron">
-                            {seekDirection === "backward" ? "‹" : "›"}
-                        </span>
-                    </div>
-
-                    <div className="vinyl-highlight"></div>
-
-                    <div className="vinyl-center">
-
-                        <div className="vinyl-center-inner">
-
-                            <div className="vinyl-hole"></div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <span
-                    className={`vinyl-guide-arrow vinyl-guide-right ${
-                        seekDirection === "forward" && isHoveringDisc ? "is-active" : ""
-                    }`}
+                    className={isSpinning ? "vinyl vinyl-spinning" : "vinyl"}
                     aria-hidden="true"
                 >
-                    ↷
-                </span>
-
+                    <div className="vinyl-center">
+                        <div className="vinyl-center-inner">
+                            <div className="vinyl-hole"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
-
 
             {/* -------------------------------------------------
                 VOLUMEN
@@ -632,13 +510,8 @@ function DeckA({
             <button
                 className="add-song-button"
                 type="button"
-                onClick={handleOpenFileDialog}
-                disabled={pads.length >= maxPads}
-                title={
-                    pads.length >= maxPads
-                        ? `Máximo ${maxPads} pads`
-                        : "Importar audio desde tu PC para crear un pad"
-                }
+                onClick={onAddEffect}
+                title="Añadir un efecto a un pad"
             >
 
                 <img
@@ -647,33 +520,44 @@ function DeckA({
                 />
 
                 <span>
-                    Añadir
+                    Añadir efecto
                 </span>
 
             </button>
 
 
             {/* -------------------------------------------------
-                PERFORMANCE PADS DINÁMICOS (BASE 0, MÁX 9)
+                PERFORMANCE PADS · SEIS ESPACIOS
             ------------------------------------------------- */}
 
             <div className="pads-title">
-                PERFORMANCE PADS IZQUIERDO ({pads.length}/{maxPads})
+                PERFORMANCE PADS IZQUIERDO ({pads.filter((item) => item.fk_id_efecto || item.effectId).length}/{maxPads})
             </div>
 
-            {pads.length > 0 && (
-                <div className="performance-pads-columns">
+            <div className="performance-pads-columns">
                     {pads.map((padItem) => (
                         <button
                             key={padItem.id}
                             type="button"
                             className={
-                                pad === padItem.id
+                                activePads.includes(padItem.id)
                                     ? "performance-pad pad-active"
                                     : "performance-pad"
                             }
                             title={padItem.name}
-                            onClick={() => onPad(padItem)}
+                            aria-label={padItem.name}
+                            aria-pressed={activePads.includes(padItem.id)}
+                            onPointerDown={(event) => {
+                                if (event.button !== 0) return;
+                                event.preventDefault();
+                                event.currentTarget.setPointerCapture?.(event.pointerId);
+                                onPadPointerDown(padItem);
+                            }}
+                            onPointerUp={() => onPadPointerUp(padItem)}
+                            onPointerCancel={() => onPadPointerUp(padItem)}
+                            onClick={(event) => {
+                                if (event.detail === 0) onPad(padItem);
+                            }}
                         >
                             <img
                                 src={noteIcon}
@@ -681,8 +565,7 @@ function DeckA({
                             />
                         </button>
                     ))}
-                </div>
-            )}
+            </div>
 
 
             {/* -------------------------------------------------
@@ -709,31 +592,7 @@ function DeckA({
 
                 </button>
 
-                <button
-                    className="console-action"
-                    type="button"
-                    title="Configuración"
-                >
 
-                    <img
-                        src={settingsIcon}
-                        alt="Configuración"
-                    />
-
-                </button>
-
-                <button
-                    className="console-action"
-                    type="button"
-                    title="Efectos"
-                >
-
-                    <img
-                        src={efectosIcon}
-                        alt="Efectos"
-                    />
-
-                </button>
 
             </div>
 
@@ -742,3 +601,5 @@ function DeckA({
 }
 
 export default DeckA;
+
+

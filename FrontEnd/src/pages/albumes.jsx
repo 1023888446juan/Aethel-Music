@@ -1,23 +1,148 @@
+// FrontEnd/src/pages/albumes.jsx
 /* =========================================================
    1. IMPORTS, ESTADO Y EFECTOS
    ========================================================= */
 
-import { useEffect, useRef, useState } from "react";
-import { API_URL } from "../services/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import "../styles/interfaces_navbar/albumes.css";
 
-import List from "../components/List";
+import List, { readPlaybackStorage } from "../components/List";
 
 import Favoritos from "../components/albumes/favoritos";
 import ListaDeAlbums from "../components/albumes/listadeAlbums";
 import CrearAlbum from "../components/albumes/crearAlbum";
+import SeleccionarPlaylistMenu from "../components/albumes/seleccionar";
 
 import albumTexture from "../assets/img/Albumes/Album.png";
+import { useLibrary } from "../hooks/useLibrary";
+import { api } from "../services/api";
 
 const STORAGE_KEYS = {
     colorMode: "aethel_color_mode",
-    textSize: "aethel_text_size"
+    textSize: "aethel_text_size",
+    playlistTracks: "aethel_playlist_tracks_v1",
+    albumCovers: "aethel_album_covers_v1"
+};
+
+const readLocalMap = (key) => {
+    try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
+};
+
+const writeLocalMap = (key, value) => {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        // Ignorar errores de cuota de almacenamiento
+    }
+};
+
+const openAlbumCoverDatabase = () => new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+        reject(new Error("El navegador no permite almacenamiento persistente de portadas."));
+        return;
+    }
+    const request = window.indexedDB.open("aethel_album_covers", 1);
+    request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains("covers")) {
+            database.createObjectStore("covers", { keyPath: "id" });
+        }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("No se pudo abrir el almacenamiento de portadas."));
+});
+
+const writeCoverToDatabase = async (id, texture) => {
+    const database = await openAlbumCoverDatabase();
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = database.transaction("covers", "readwrite");
+            transaction.objectStore("covers").put({ id: String(id), texture });
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error || new Error("No se pudo guardar la portada."));
+        });
+    } finally {
+        database.close();
+    }
+};
+
+const readPersistedAlbumCovers = async () => {
+    const legacyCovers = readLocalMap(STORAGE_KEYS.albumCovers);
+    let databaseCovers = {};
+    try {
+        const database = await openAlbumCoverDatabase();
+        try {
+            const records = await new Promise((resolve, reject) => {
+                const request = database.transaction("covers", "readonly").objectStore("covers").getAll();
+                request.onsuccess = () => resolve(request.result || []);
+                request.onerror = () => reject(request.error);
+            });
+            databaseCovers = Object.fromEntries(records.map((record) => [String(record.id), record.texture]));
+        } finally {
+            database.close();
+        }
+        let migrationComplete = true;
+        for (const [id, texture] of Object.entries(legacyCovers)) {
+            if (databaseCovers[id] || typeof texture !== "string") continue;
+            try {
+                await writeCoverToDatabase(id, texture);
+                databaseCovers[id] = texture;
+            } catch {
+                migrationComplete = false;
+            }
+        }
+        if (migrationComplete && Object.keys(legacyCovers).length) {
+            localStorage.removeItem(STORAGE_KEYS.albumCovers);
+        }
+        return { ...legacyCovers, ...databaseCovers };
+    } catch {
+        return legacyCovers;
+    }
+};
+
+const persistAlbumCover = async (id, texture) => {
+    const response = await fetch(texture);
+    const blob = await response.blob();
+    const extension = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
+    await api.uploadPlaylistCover(id, new File([blob], `portada.${extension}`, { type: blob.type || "image/png" }));
+};
+
+const removePersistedAlbumCover = async (id) => {
+    try {
+        const database = await openAlbumCoverDatabase();
+        try {
+            await new Promise((resolve, reject) => {
+                const transaction = database.transaction("covers", "readwrite");
+                transaction.objectStore("covers").delete(String(id));
+                transaction.oncomplete = resolve;
+                transaction.onerror = () => reject(transaction.error);
+            });
+        } finally {
+            database.close();
+        }
+    } catch {
+        // La copia local heredada también se limpia debajo.
+    }
+    const legacyCovers = readLocalMap(STORAGE_KEYS.albumCovers);
+    if (Object.prototype.hasOwnProperty.call(legacyCovers, String(id))) {
+        delete legacyCovers[String(id)];
+        if (Object.keys(legacyCovers).length) writeLocalMap(STORAGE_KEYS.albumCovers, legacyCovers);
+        else {
+            try {
+                localStorage.removeItem(STORAGE_KEYS.albumCovers);
+            } catch {
+                // La portada ya no se usa; una falla de limpieza no debe interrumpir el flujo.
+            }
+        }
+    }
 };
 
 function Albumes() {
@@ -32,23 +157,49 @@ function Albumes() {
     });
 
     const [albums, setAlbums] = useState([]);
+    const [mostrarCrearAlbum, setMostrarCrearAlbum] = useState(false);
+    const [mostrarMenuSubir, setMostrarMenuSubir] = useState(false);
 
-    const [mostrarCrearAlbum, setMostrarCrearAlbum] =
-        useState(false);
+    const { songs, loadingSongs, libraryError, refreshSongs } = useLibrary();
 
-    const [songs, setSongs] = useState([]);
+    const [albumSeleccionado, setAlbumSeleccionado] = useState(null);
+    const [uploadTargetAlbum, setUploadTargetAlbum] = useState(null);
+    const [uploadProgress, setUploadProgress] = useState(null);
 
-    const [albumSeleccionado, setAlbumSeleccionado] =
-        useState(null);
+    const [mostrarFavoritos, setMostrarFavoritos] = useState(false);
+    const [favoriteIds, setFavoriteIds] = useState(new Set());
+    const [favoriteLoadError, setFavoriteLoadError] = useState("");
 
-    const [mostrarFavoritos, setMostrarFavoritos] =
-        useState(false);
+    const [localPlaylistMap, setLocalPlaylistMap] = useState(() =>
+        readLocalMap(STORAGE_KEYS.playlistTracks)
+    );
+    const [backendAlbumTracks, setBackendAlbumTracks] = useState({});
+    const [loadingAlbumTracks, setLoadingAlbumTracks] = useState(false);
+    const [albumTracksError, setAlbumTracksError] = useState("");
 
     const fileInputRef = useRef(null);
-    const contentRef = useRef(null);
+
+    const initialPlayback = useMemo(() => readPlaybackStorage(), []);
+    const [playingTrackId, setPlayingTrackId] = useState(
+        () => initialPlayback?.trackId ?? null
+    );
+    const [isAudioPlaying, setIsAudioPlaying] = useState(
+        () => Boolean(initialPlayback?.isPlaying)
+    );
 
     const textScale = textSize / 100;
 
+    useEffect(() => {
+        const syncPlayback = (e) => {
+            const data = e && "detail" in e ? e.detail : readPlaybackStorage();
+            setPlayingTrackId(data?.trackId ?? null);
+            setIsAudioPlaying(Boolean(data?.isPlaying));
+        };
+        window.addEventListener("aethel:playback-updated", syncPlayback);
+        return () => window.removeEventListener("aethel:playback-updated", syncPlayback);
+    }, []);
+
+    // Sincronizar tema y escala de texto
     useEffect(() => {
         const syncPreferences = () => {
             const attrTheme = document.documentElement.getAttribute("data-theme");
@@ -57,8 +208,8 @@ function Albumes() {
                 attrTheme === "light" || attrTheme === "dark"
                     ? attrTheme
                     : savedTheme === "light" || savedTheme === "dark"
-                        ? savedTheme
-                        : "dark";
+                      ? savedTheme
+                      : "dark";
 
             const cssScale = Number(
                 getComputedStyle(document.documentElement).getPropertyValue("--cfg-text-scale")
@@ -83,419 +234,452 @@ function Albumes() {
         });
 
         window.addEventListener("storage", syncPreferences);
-
         return () => {
             observer.disconnect();
             window.removeEventListener("storage", syncPreferences);
         };
     }, []);
 
-    useEffect(() => {
-        const obtenerAlbumes = async () => {
-            try {
-                const response = await fetch(
-                    `${API_URL}/albumes/`
-                );
+    // Cargar playlists/álbumes desde el backend
+    const cargarAlbumes = useCallback(async () => {
+        try {
+            const data = await api.playlists();
+            const savedCovers = await readPersistedAlbumCovers();
 
-                const data = await response.json();
+            const albumesFormateados = await Promise.all(
+                (Array.isArray(data) ? data : []).map(async (album) => {
+                    const id = album.id_playlist ?? album.id;
+                    const localMap = readLocalMap(STORAGE_KEYS.playlistTracks);
+                    const localTracks = localMap[String(id)];
+                    let songCount = Number(album.total_canciones ?? album.songs ?? 0);
 
-                if (!response.ok) {
-                    console.error(
-                        "Error obteniendo álbumes:",
-                        data
-                    );
+                    try {
+                        const tracks = await api.playlistTracks(id);
+                        if (Array.isArray(tracks)) songCount = tracks.length;
+                    } catch {
+                        if (Array.isArray(localTracks)) songCount = localTracks.length;
+                    }
 
-                    return;
-                }
+                    let coverUrl = "";
+                    try {
+                        if (album.portada_tipo) {
+                            coverUrl = await api.playlistCoverUrl(id);
+                        } else if (savedCovers[String(id)]) {
+                            await persistAlbumCover(id, savedCovers[String(id)]);
+                            coverUrl = await api.playlistCoverUrl(id);
+                        }
+                    } catch (error) {
+                        console.warn("No se pudo cargar la portada del álbum:", error);
+                        coverUrl = savedCovers[String(id)] || "";
+                    }
 
-                const albumesFormateados = data.map(
-                    (album) => ({
-                        id: album.id_album,
+                    return {
+                        id,
+                        name: album.nombre ?? album.name ?? "Sin nombre",
+                        description: album.descripcion || "Playlist personal",
+                        songs: songCount,
+                        texture: coverUrl || albumTexture
+                    };
+                })
+            );
 
-                        name: album.titulo_album,
-
-                        description:
-                            album.descripcion_album ||
-                            "Sin descripción",
-
-                        songs: 0,
-
-                        texture: albumTexture
-                    })
-                );
-
-                setAlbums(
-                    albumesFormateados
-                );
-            } catch (error) {
-                console.error(
-                    "Error conectando con el backend:",
-                    error
-                );
+            const activePlaylistIds = new Set(
+                albumesFormateados.map((album) => String(album.id))
+            );
+            const cachedPlaylistTracks = readLocalMap(STORAGE_KEYS.playlistTracks);
+            const validPlaylistTracks = Object.fromEntries(
+                Object.entries(cachedPlaylistTracks).filter(([playlistId]) =>
+                    activePlaylistIds.has(String(playlistId))
+                )
+            );
+            if (Object.keys(validPlaylistTracks).length !== Object.keys(cachedPlaylistTracks).length) {
+                writeLocalMap(STORAGE_KEYS.playlistTracks, validPlaylistTracks);
+                setLocalPlaylistMap(validPlaylistTracks);
+                window.dispatchEvent(new Event("aethel:playlists-updated"));
             }
-        };
 
-        obtenerAlbumes();
+            await Promise.all(
+                Object.keys(savedCovers)
+                    .filter((playlistId) => !activePlaylistIds.has(String(playlistId)))
+                    .map(removePersistedAlbumCover)
+            );
+
+            setAlbums(albumesFormateados);
+        } catch (error) {
+            console.error("Error conectando con el backend:", error);
+        }
+    }, []);
+
+    // Cargar favoritos desde el backend
+    const cargarFavoritos = useCallback(async () => {
+        try {
+            const records = await api.favorites();
+            const ids = new Set(
+                (Array.isArray(records) ? records : []).map((record) =>
+                    Number(record.fk_id_pista ?? record.id_pista ?? record.id)
+                )
+            );
+            setFavoriteIds(ids);
+            setFavoriteLoadError("");
+        } catch (error) {
+            setFavoriteLoadError(error.message || "No se pudieron consultar los favoritos.");
+        }
     }, []);
 
     useEffect(() => {
-        const obtenerCanciones = async () => {
-            try {
-                const response = await fetch(
-                    `${API_URL}/pistas/`
-                );
+        cargarAlbumes();
+        cargarFavoritos();
+    }, [cargarAlbumes, cargarFavoritos]);
 
-                const data = await response.json();
+    const albumTracksMap = useMemo(() => {
+        const result = {};
 
-                if (!response.ok) {
-                    console.error(
-                        "Error obteniendo canciones:",
-                        data
+        albums.forEach((album) => {
+            const key = String(album.id);
+            const fromBackend = backendAlbumTracks[key] || [];
+            const fromLocalEntries = Array.isArray(localPlaylistMap[key])
+                ? localPlaylistMap[key]
+                : [];
+
+            const fromSongsProp = songs.filter((song) => {
+                const pId = song.id_playlist ?? song.playlist_id ?? song.playlist?.id_playlist;
+                return pId !== undefined && pId !== null && String(pId) === key;
+            });
+
+            const mergedMap = new Map();
+
+            [...fromBackend, ...fromSongsProp].forEach((song) => {
+                mergedMap.set(String(song.id), song);
+            });
+
+            fromLocalEntries.forEach((entry) => {
+                const trackId = String(entry.trackId ?? entry.id);
+                if (!mergedMap.has(trackId)) {
+                    const matched = songs.find((s) => String(s.id) === trackId);
+                    mergedMap.set(
+                        trackId,
+                        matched || {
+                            id: entry.trackId ?? entry.id,
+                            title: entry.title ?? entry.titulo ?? "Sin título",
+                            artist: entry.artist ?? entry.artista ?? "Artista desconocido",
+                            duration: entry.duration ?? 0
+                        }
                     );
-
-                    return;
                 }
+            });
 
-                const cancionesFormateadas = data.map(
-                    (pista) => ({
-                        id: pista.id_pista,
+            result[key] = Array.from(mergedMap.values());
+        });
 
-                        title: pista.titulo_pista,
+        return result;
+    }, [albums, backendAlbumTracks, localPlaylistMap, songs]);
 
-                        artist:
-                            pista.artista ||
-                            "Artista desconocido",
+    const favoriteSongs = useMemo(() => {
+        return songs.filter((song) => favoriteIds.has(Number(song.id)));
+    }, [songs, favoriteIds]);
 
-                        genre: "Todas",
+    const handleLoadAlbumSongs = async (album) => {
+        if (!album) return;
+        setAlbumSeleccionado(album);
+        setAlbumTracksError("");
+        setLoadingAlbumTracks(true);
 
-                        albumId:
-                            pista.fk_id_album,
-
-                        duration:
-                            pista.duracion_pista,
-
-                        format:
-                            pista.formato_pista,
-
-                        path:
-                            pista.ruta_pista
-                    })
-                );
-
-                setSongs(
-                    cancionesFormateadas
-                );
-            } catch (error) {
-                console.error(
-                    "Error obteniendo canciones:",
-                    error
-                );
+        try {
+            if (typeof api.playlistTracks === "function") {
+                const tracks = await api.playlistTracks(album.id);
+                const formatted = (Array.isArray(tracks) ? tracks : []).map((t, i) => {
+                    const trackId = t.fk_id_pista ?? t.id_pista ?? t.id;
+                    const librarySong = songs.find((song) => String(song.id) === String(trackId));
+                    return {
+                        ...(librarySong || {}),
+                        ...t,
+                        id: trackId ?? `track-${i}`,
+                        title: t.title ?? t.titulo ?? librarySong?.title ?? "Sin título",
+                        artist: t.artist ?? t.artista ?? librarySong?.artist ?? "Artista desconocido",
+                        duration: t.duration ?? t.duracion ?? librarySong?.duration ?? 0
+                    };
+                });
+                setBackendAlbumTracks((prev) => ({
+                    ...prev,
+                    [String(album.id)]: formatted
+                }));
             }
-        };
-
-        obtenerCanciones();
-    }, []);
-
+        } catch (error) {
+            console.warn("Usando caché local de canciones para la playlist:", error);
+        } finally {
+            setLoadingAlbumTracks(false);
+        }
+    };
 
     /* =========================================================
        2. HANDLERS
        ========================================================= */
 
     const handleSelectAlbum = (album) => {
-        setAlbumSeleccionado(
-            album
-        );
+        setAlbumSeleccionado(album);
     };
 
-    const handleOpenFavorites = () => {
+    const handlePlayLibraryTrack = (song, meta = {}) => {
+        window.dispatchEvent(new CustomEvent("aethel:request-playback", {
+            detail: { song, meta }
+        }));
+    };
+    const handleOpenFavorites = async () => {
         setMostrarFavoritos(true);
+        await cargarFavoritos();
     };
 
-    const handleFavoritesContainerClick = (event) => {
-        const openButton = event.target.closest(".open-album-button");
-        if (openButton) {
-            event.preventDefault();
-            event.stopPropagation();
-        }
-
-        const favoriteCard = event.target.closest(".favorite-card");
-        if (favoriteCard || contentRef.current?.contains(event.target)) {
-            handleOpenFavorites();
+    const handleRemoveFavorite = async (song) => {
+        try {
+            if (typeof api.removeFavorite === "function") {
+                await api.removeFavorite(song.id);
+            } else if (typeof api.toggleFavorite === "function") {
+                await api.toggleFavorite(song.id);
+            }
+            setFavoriteIds((prev) => {
+                const next = new Set(prev);
+                next.delete(Number(song.id));
+                return next;
+            });
+        } catch (error) {
+            alert(error.message || "No se pudo quitar la canción de favoritas.");
         }
     };
 
-    const handleUploadClick = () => {
-        if (!albumSeleccionado) {
-            alert(
-                "Primero selecciona un álbum."
-            );
+    // Botón principal SUBIR MÚSICA: abre/cierra el menú desplegable pidiendo seleccionar una playlist
+    const handleUploadButtonClick = async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
 
+        if (mostrarMenuSubir) {
+            setMostrarMenuSubir(false);
             return;
         }
 
-        fileInputRef.current?.click();
+        setMostrarMenuSubir(true);
+        await cargarAlbumes();
+    };
+
+    // Al elegir una playlist en el menú desplegable, dispara el selector de archivo
+    const handleChoosePlaylistForUpload = (album) => {
+        setMostrarMenuSubir(false);
+        setAlbumSeleccionado(album);
+        setUploadTargetAlbum(album);
+
+        window.setTimeout(() => {
+            fileInputRef.current?.click();
+        }, 40);
+    };
+
+    const persistSongInLocalPlaylist = (album, songObj) => {
+        const key = String(album.id);
+        setLocalPlaylistMap((prev) => {
+            const currentList = Array.isArray(prev[key]) ? prev[key] : [];
+            const exists = currentList.some(
+                (item) => String(item.trackId ?? item.id) === String(songObj.id)
+            );
+            if (exists) return prev;
+
+            const updated = {
+                ...prev,
+                [key]: [
+                    ...currentList,
+                    {
+                        id: songObj.id,
+                        trackId: songObj.id,
+                        title: songObj.title,
+                        artist: songObj.artist,
+                        duration: songObj.duration ?? 0,
+                        playlistId: album.id,
+                        playlistName: album.name
+                    }
+                ]
+            };
+            writeLocalMap(STORAGE_KEYS.playlistTracks, updated);
+            window.dispatchEvent(new Event("aethel:playlists-updated"));
+            return updated;
+        });
     };
 
     const handleFileChange = async (event) => {
-        const archivo =
-            event.target.files[0];
+        const archivos = Array.from(event.target.files || []);
+        const targetAlbum = uploadTargetAlbum || albumSeleccionado;
 
-        if (!archivo) {
-            return;
-        }
+        if (archivos.length === 0) return;
 
-        if (!albumSeleccionado) {
-            alert(
-                "Primero selecciona un álbum."
-            );
-
+        if (!targetAlbum) {
+            alert("Selecciona primero una playlist en el menú desplegable.");
             event.target.value = "";
-
             return;
         }
 
-        const formData =
-            new FormData();
-
-        formData.append(
-            "archivo",
-            archivo
-        );
-
-        formData.append(
-            "id_album",
-            albumSeleccionado.id
-        );
+        const resultados = { importados: 0, duplicados: 0, rechazados: [] };
+        setUploadProgress({ current: 0, total: archivos.length });
 
         try {
-            const response =
-                await fetch(
-                    `${API_URL}/pistas/upload`,
-                    {
-                        method: "POST",
-                        body: formData
+            for (let index = 0; index < archivos.length; index += 1) {
+                const archivo = archivos[index];
+                setUploadProgress({ current: index + 1, total: archivos.length });
+
+                try {
+                    const result = await api.importTrack(archivo);
+                    if (result.estado === "duplicado") {
+                        resultados.duplicados += 1;
+                        continue;
                     }
-                );
+                    if (!result.pista || result.estado !== "importado") {
+                        resultados.rechazados.push(`${archivo.name}: ${result.mensaje || "No se pudo importar."}`);
+                        continue;
+                    }
 
-            const data =
-                await response.json();
-
-            console.log(
-                "Respuesta del servidor:",
-                data
-            );
-
-            if (!response.ok) {
-                alert(
-                    data.detail ||
-                    "No se pudo subir la canción"
-                );
-
-                return;
+                    await api.addPlaylistTrack(targetAlbum.id, result.pista.id_pista);
+                    persistSongInLocalPlaylist(targetAlbum, {
+                        id: result.pista.id_pista,
+                        title: result.pista.titulo ?? archivo.name.replace(/\.[^/.]+$/, ""),
+                        artist: result.pista.artista ?? "Artista desconocido",
+                        duration: result.pista.duracion ?? 0
+                    });
+                    resultados.importados += 1;
+                } catch (error) {
+                    resultados.rechazados.push(`${archivo.name}: ${error.message || "Error de carga."}`);
+                }
             }
 
-            alert(
-                "Canción subida correctamente"
-            );
+            if (resultados.importados > 0) {
+                await refreshSongs();
+                await handleLoadAlbumSongs(targetAlbum);
+                await cargarAlbumes();
+            }
 
-            const nuevaCancion = {
-                id:
-                    data.id_pista,
-
-                title:
-                    data.titulo,
-
-                artist:
-                    data.artista ||
-                    "Artista desconocido",
-
-                genre:
-                    "Todas",
-
-                albumId:
-                    data.id_album,
-
-                duration:
-                    data.duracion,
-
-                format:
-                    data.formato,
-
-                path:
-                    data.ruta
-            };
-
-            setSongs(
-                (previousSongs) => [
-                    ...previousSongs,
-                    nuevaCancion
-                ]
-            );
-        } catch (error) {
-            console.error(
-                "Error al subir la canción:",
-                error
-            );
-
-            alert(
-                "No se pudo conectar con el servidor"
-            );
+            const resumen = `Se agregaron ${resultados.importados} de ${archivos.length} canciones a "${targetAlbum.name}".`;
+            const detalles = [
+                resultados.duplicados ? `${resultados.duplicados} duplicada(s) omitida(s).` : "",
+                resultados.rechazados.length ? `${resultados.rechazados.length} archivo(s) no se pudieron agregar: ${resultados.rechazados.slice(0, 3).join("; ")}` : ""
+            ].filter(Boolean).join("\n");
+            alert([resumen, detalles].filter(Boolean).join("\n"));
         } finally {
+            setUploadProgress(null);
             event.target.value = "";
         }
     };
+    const handleAddExistingSongToAlbum = async (albumId, song) => {
+        const targetAlbum = albums.find((a) => String(a.id) === String(albumId));
+        if (!targetAlbum) return;
 
-    const handleCreateAlbum = async (
-        newAlbum
-    ) => {
         try {
-            const response =
-                await fetch(
-                    `${API_URL}/albumes/`,
-                    {
-                        method: "POST",
+            if (typeof api.addPlaylistTrack === "function") {
+                await api.addPlaylistTrack(albumId, song.id);
+            }
+            persistSongInLocalPlaylist(targetAlbum, song);
+        } catch (error) {
+            persistSongInLocalPlaylist(targetAlbum, song);
+            console.warn("Guardado localmente en playlist:", error);
+        }
+    };
 
-                        headers: {
-                            "Content-Type":
-                                "application/json"
-                        },
+    const handleRemoveSongFromAlbum = async (albumId, song) => {
+        try {
+            if (typeof api.removePlaylistTrack === "function") {
+                await api.removePlaylistTrack(albumId, song.id);
+            }
+        } catch (error) {
+            console.warn("Eliminando referencia local de playlist:", error);
+        }
 
-                        body: JSON.stringify({
-                            titulo_album:
-                                newAlbum.titulo_album,
+        const key = String(albumId);
+        setLocalPlaylistMap((prev) => {
+            const currentList = Array.isArray(prev[key]) ? prev[key] : [];
+            const updated = {
+                ...prev,
+                [key]: currentList.filter(
+                    (item) => String(item.trackId ?? item.id) !== String(song.id)
+                )
+            };
+            writeLocalMap(STORAGE_KEYS.playlistTracks, updated);
+            window.dispatchEvent(new Event("aethel:playlists-updated"));
+            return updated;
+        });
 
-                            descripcion_album:
-                                newAlbum.descripcion_album,
+        setBackendAlbumTracks((prev) => {
+            const currentList = prev[key] || [];
+            return {
+                ...prev,
+                [key]: currentList.filter((item) => String(item.id) !== String(song.id))
+            };
+        });
+    };
 
-                            fecha_lanzamiento:
-                                newAlbum.fecha_lanzamiento
-                        })
-                    }
-                );
+    const handleCreateAlbum = async (newAlbum) => {
+        try {
+            const data = await api.createPlaylist(newAlbum.titulo_album);
+            const createdId = data.id_playlist ?? data.id;
+            let coverSaveError = null;
 
-            const data =
-                await response.json();
-
-            if (!response.ok) {
-                alert(
-                    data.detail ||
-                    "No se pudo crear el álbum"
-                );
-
-                return;
+            if (newAlbum.texture && newAlbum.texture !== albumTexture) {
+                try {
+                    await persistAlbumCover(createdId, newAlbum.texture);
+                } catch (error) {
+                    coverSaveError = error;
+                }
             }
 
             const albumCreado = {
-                id:
-                    data.id_album,
-
-                name:
-                    data.titulo_album,
-
-                description:
-                    data.descripcion_album ||
-                    "Sin descripción",
-
-                songs:
-                    0,
-
-                texture:
-                    newAlbum.texture ||
-                    albumTexture
+                id: createdId,
+                name: data.nombre ?? newAlbum.titulo_album,
+                description: "Playlist personal",
+                songs: 0,
+                texture: newAlbum.texture || albumTexture
             };
 
-            setAlbums(
-                (previousAlbums) => [
-                    ...previousAlbums,
-                    albumCreado
-                ]
-            );
-
-            setMostrarCrearAlbum(
-                false
-            );
+            setAlbums((previousAlbums) => [...previousAlbums, albumCreado]);
+            setMostrarCrearAlbum(false);
+            if (coverSaveError) {
+                alert(`El álbum se creó, pero no se pudo guardar su portada: ${coverSaveError.message}`);
+            }
         } catch (error) {
-            console.error(
-                "Error creando álbum:",
-                error
-            );
-
-            alert(
-                "No se pudo conectar con el servidor"
-            );
+            console.error("Error creando álbum:", error);
+            alert(error.message || "No se pudo crear el álbum.");
         }
     };
 
-    const handleDeleteAlbum = async (
-        albumId
-    ) => {
-        try {
-            const response =
-                await fetch(
-                    `${API_URL}/albumes/${albumId}`,
-                    {
-                        method: "DELETE"
-                    }
-                );
+    const handleDeleteAlbum = (albumId) => {
+        setAlbums((previousAlbums) =>
+            previousAlbums.filter((album) => String(album.id) !== String(albumId))
+        );
 
-            const data =
-                await response.json();
+        const key = String(albumId);
+        const updatedPlaylistMap = readLocalMap(STORAGE_KEYS.playlistTracks);
+        delete updatedPlaylistMap[key];
+        writeLocalMap(STORAGE_KEYS.playlistTracks, updatedPlaylistMap);
+        setLocalPlaylistMap(updatedPlaylistMap);
 
-            if (!response.ok) {
-                alert(
-                    data.detail ||
-                    "No se pudo eliminar el álbum"
-                );
+        void removePersistedAlbumCover(key);
 
-                return;
-            }
+        window.dispatchEvent(new Event("aethel:playlists-updated"));
 
-            setAlbums(
-                (previousAlbums) =>
-                    previousAlbums.filter(
-                        (album) =>
-                            album.id !== albumId
-                    )
-            );
-
-            if (
-                albumSeleccionado?.id ===
-                albumId
-            ) {
-                setAlbumSeleccionado(
-                    null
-                );
-            }
-        } catch (error) {
-            console.error(
-                "Error eliminando álbum:",
-                error
-            );
-
-            alert(
-                "No se pudo conectar con el servidor"
-            );
+        if (String(albumSeleccionado?.id) === String(albumId)) {
+            setAlbumSeleccionado(null);
         }
     };
 
-    const handleUpdateAlbum = (
-        updatedAlbum
-    ) => {
-        setAlbums(
-            (previousAlbums) =>
-                previousAlbums.map(
-                    (album) =>
-                        album.id ===
-                        updatedAlbum.id
-                            ? {
-                                ...album,
-                                ...updatedAlbum
-                            }
-                            : album
-                )
+    const handleUpdateAlbum = async (updatedAlbum) => {
+        await api.updatePlaylist(updatedAlbum.id, updatedAlbum.name);
+
+        if (updatedAlbum.texture && updatedAlbum.texture !== albumTexture) {
+            await persistAlbumCover(updatedAlbum.id, updatedAlbum.texture);
+        } else {
+            await api.deletePlaylistCover(updatedAlbum.id);
+            await removePersistedAlbumCover(updatedAlbum.id);
+        }
+
+        setAlbums((previousAlbums) =>
+            previousAlbums.map((album) =>
+                String(album.id) === String(updatedAlbum.id)
+                    ? { ...album, ...updatedAlbum }
+                    : album
+            )
         );
     };
-
 
     /* =========================================================
        3. RENDER PRINCIPAL
@@ -507,184 +691,126 @@ function Albumes() {
             data-theme={colorMode}
             style={{ "--cfg-text-scale": textScale }}
         >
-
-            {/* -----------------------------------------------------
-                LISTA LATERAL
-            ----------------------------------------------------- */}
-
             <List
                 songs={songs}
+                loading={loadingSongs}
+                error={libraryError}
+                onSongSelect={handlePlayLibraryTrack}
+                onPlayCollection={(queue, queueLabel = "Biblioteca completa") => {
+                    if (queue.length) handlePlayLibraryTrack(queue[0], { queue, queueLabel });
+                }}
+                activeTrackId={playingTrackId}
+                isPlaying={isAudioPlaying}
             />
-
-
-            {/* -----------------------------------------------------
-                CONTENIDO PRINCIPAL
-            ----------------------------------------------------- */}
 
             <main
                 className="albumes-main"
                 data-theme={colorMode}
                 style={{ "--cfg-text-scale": textScale }}
             >
-
                 <div className="albumes-background"></div>
 
-                <div
-                    ref={contentRef}
-                    className="albumes-content"
-                >
-
-                    {/* -------------------------------------------------
-                        HEADER
-                    ------------------------------------------------- */}
-
+                <div className="albumes-content">
                     <div className="albumes-header">
-
                         <div>
-
-                            <span className="albumes-subtitle">
-                                TU BIBLIOTECA
-                            </span>
-
-                            <h1>
-                                ÁLBUMES
-                            </h1>
-
-                            <p>
-                                Organiza tu música en tus propias playlists.
-                            </p>
-
+                            <span className="albumes-subtitle">TU BIBLIOTECA</span>
+                            <h1>ÁLBUMES</h1>
+                            <p>Organiza tu música en tus propias playlists.</p>
                         </div>
 
                         <div className="albumes-header-buttons">
-
                             <button
                                 type="button"
                                 className="create-album-button"
-                                onClick={() =>
-                                    setMostrarCrearAlbum(true)
-                                }
+                                onClick={() => setMostrarCrearAlbum(true)}
                             >
-
-                                <span className="create-icon">
-                                    +
-                                </span>
-
-                                <span>
-                                    CREAR PLAYLIST
-                                </span>
-
+                                <span className="create-icon">+</span>
+                                <span>CREAR PLAYLIST</span>
                             </button>
 
-                            <button
-                                type="button"
-                                className="upload-music-button"
-                                onClick={
-                                    handleUploadClick
-                                }
-                            >
+                            <div className="upload-dropdown-anchor">
+                                <button
+                                    type="button"
+                                    className="upload-music-button"
+                                    disabled={Boolean(uploadProgress)}
+                                    aria-haspopup="menu"
+                                    aria-expanded={mostrarMenuSubir}
+                                    onClick={handleUploadButtonClick}
+                                >
+                                    <span className="upload-icon">↑</span>
+                                    <span>{uploadProgress ? `SUBIENDO ${uploadProgress.current}/${uploadProgress.total}` : "SUBIR MÚSICA"}</span>
+                                </button>
 
-                                <span className="upload-icon">
-                                    ↑
-                                </span>
-
-                                <span>
-                                    SUBIR MÚSICA
-                                </span>
-
-                            </button>
+                                <SeleccionarPlaylistMenu
+                                    isOpen={mostrarMenuSubir}
+                                    albums={albums}
+                                    selectedAlbumId={uploadTargetAlbum?.id ?? albumSeleccionado?.id}
+                                    onSelectAlbum={handleChoosePlaylistForUpload}
+                                    onCreateNewPlaylist={() => {
+                                        setMostrarMenuSubir(false);
+                                        setMostrarCrearAlbum(true);
+                                    }}
+                                    onClose={() => setMostrarMenuSubir(false)}
+                                />
+                            </div>
 
                             <input
                                 ref={fileInputRef}
                                 type="file"
                                 accept=".mp3,.wav,.aiff,.m4a,.opus"
-                                style={{
-                                    display: "none"
-                                }}
-                                onChange={
-                                    handleFileChange
-                                }
+                                multiple
+                                style={{ display: "none" }}
+                                onChange={handleFileChange}
                             />
-
                         </div>
-
                     </div>
 
-
-                    {/* -------------------------------------------------
-                        FAVORITAS
-                    ------------------------------------------------- */}
-
-                    <div
-                        className="favorites-clickable-wrapper"
-                        role="button"
-                        tabIndex={0}
-                        onClick={handleFavoritesContainerClick}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                                event.preventDefault();
-                                handleOpenFavorites();
-                            }
-                        }}
-                    >
-                        <Favoritos
-                            songs={songs}
-                            onOpen={handleOpenFavorites}
-                            onSelect={handleOpenFavorites}
-                            isOpen={mostrarFavoritos}
-                            onClose={() => setMostrarFavoritos(false)}
-                        />
-                    </div>
-
-
-                    {/* -------------------------------------------------
-                        LISTA DE ÁLBUMES
-                    ------------------------------------------------- */}
-
-                    <ListaDeAlbums
-                        albums={
-                            albums
-                        }
-                        onCreate={() =>
-                            setMostrarCrearAlbum(
-                                true
-                            )
-                        }
-                        onDelete={
-                            handleDeleteAlbum
-                        }
-                        onUpdate={
-                            handleUpdateAlbum
-                        }
-                        onSelectAlbum={
-                            handleSelectAlbum
-                        }
+                    <Favoritos
+                        songs={favoriteSongs}
+                        loadError={favoriteLoadError}
+                        onOpen={handleOpenFavorites}
+                        isOpen={mostrarFavoritos}
+                        onClose={() => setMostrarFavoritos(false)}
+                        activeTrackId={playingTrackId}
+                        isPlaying={isAudioPlaying}
+                        onPlaySong={handlePlayLibraryTrack}
+                        onRemoveFavorite={handleRemoveFavorite}
                     />
 
+                    <ListaDeAlbums
+                        albums={albums}
+                        allSongs={songs}
+                        albumTracksMap={albumTracksMap}
+                        loadingTracks={loadingAlbumTracks}
+                        tracksError={albumTracksError}
+                        activeTrackId={playingTrackId}
+                        isPlaying={isAudioPlaying}
+                        onCreate={() => setMostrarCrearAlbum(true)}
+                        onDelete={handleDeleteAlbum}
+                        onUpdate={handleUpdateAlbum}
+                        onSelectAlbum={handleSelectAlbum}
+                        onOpenAlbumSongs={handleLoadAlbumSongs}
+                        onPlaySong={handlePlayLibraryTrack}
+                        onRemoveSongFromAlbum={handleRemoveSongFromAlbum}
+                        onAddSongToAlbum={handleAddExistingSongToAlbum}
+                        onUploadToAlbum={handleChoosePlaylistForUpload}
+                    />
                 </div>
-
             </main>
-
-
-            {/* -----------------------------------------------------
-                MODAL CREAR ÁLBUM
-            ----------------------------------------------------- */}
 
             {mostrarCrearAlbum && (
                 <CrearAlbum
-                    onClose={() =>
-                        setMostrarCrearAlbum(
-                            false
-                        )
-                    }
-                    onCreate={
-                        handleCreateAlbum
-                    }
+                    onClose={() => setMostrarCrearAlbum(false)}
+                    onCreate={handleCreateAlbum}
                 />
             )}
-
         </div>
     );
 }
 
 export default Albumes;
+
+
+
+
+

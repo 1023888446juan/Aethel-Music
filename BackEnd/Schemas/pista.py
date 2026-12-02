@@ -1,22 +1,74 @@
-from datetime import time
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional
+from decimal import Decimal
+from datetime import datetime
+from uuid import UUID
 
 
-class PistaBase(BaseModel):
-    titulo_pista: str
-    duracion_pista: time | None = None
-    formato_pista: str | None = None
-    ruta_pista: str | None = None
-    fk_id_album: int | None = None
+# =============================================================
+# TRACK CREATION
+# =============================================================
+
+class PistaCreate(BaseModel):
+
+    titulo: str = Field(
+        min_length=1,
+        max_length=255
+    )
+
+    artista: Optional[str] = Field(
+        default=None,
+        max_length=255
+    )
+
+    duracion: Decimal = Field(
+        gt=0
+    )
+
+    formato: str = Field(
+        min_length=1,
+        max_length=20
+    )
 
 
-class PistaCreate(PistaBase):
-    pass
+# =============================================================
+# TRACK METADATA
+# =============================================================
+
+class PistaMetadata(BaseModel):
+
+    titulo: str
+    artista: Optional[str] = None
+    duracion: Decimal
+    formato: str
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
 
 
-class PistaResponse(PistaBase):
+# =============================================================
+# TRACK RESPONSE
+# =============================================================
+
+class PistaResponse(BaseModel):
+
     id_pista: int
-    artista: str | None = None
-    album: str | None = None
+    uuid_pista: UUID
+    fk_id_usuario: int
 
-    model_config = ConfigDict(from_attributes=True)
+    titulo: str
+    artista: Optional[str] = None
+
+    duracion: Decimal
+
+    ruta_archivo: str
+    ruta_portada: Optional[str] = None
+    portada_tipo: Optional[str] = None
+
+    formato: str
+    fecha_carga: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

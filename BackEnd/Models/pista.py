@@ -1,38 +1,112 @@
-from sqlalchemy import Column, Integer, String, Text, Time, ForeignKey
-from sqlalchemy.orm import relationship
+# ============================================================
+# AETHEL MUSIC
+# MODEL: PISTA
+# ============================================================
+
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Numeric,
+    Text,
+    LargeBinary,
+    DateTime,
+    ForeignKey,
+    UniqueConstraint
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.sql import func, text
+from sqlalchemy.orm import deferred
+
 from db.database import Base
 
 
 class Pista(Base):
+
     __tablename__ = "pista"
 
-    id_pista = Column(Integer, primary_key=True, index=True)
-    titulo_pista = Column(String(150), nullable=False)
-    duracion_pista = Column(Time, nullable=True)
-    formato_pista = Column(String(20), nullable=True)
-    ruta_pista = Column(Text, nullable=True)
-    fk_id_album = Column(
+    # --------------------------------------------------------
+    # COLUMNAS
+    # --------------------------------------------------------
+
+    id_pista = Column(
         Integer,
-        ForeignKey("album.id_album", ondelete="SET NULL"),
+        primary_key=True,
+        autoincrement=True
+    )
+
+    uuid_pista = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        unique=True,
+        server_default=text("gen_random_uuid()")
+    )
+
+    fk_id_usuario = Column(
+        Integer,
+        ForeignKey("usuario.id_usuario", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    titulo = Column(
+        String(255),
+        nullable=False
+    )
+
+    artista = Column(
+        String(255),
         nullable=True
     )
 
-    album = relationship("Album", back_populates="pistas")
-
-    favoritos = relationship(
-        "Favorito",
-        back_populates="pista",
-        passive_deletes=True
+    duracion = Column(
+        Numeric(12, 3),
+        nullable=False
     )
 
-    historial = relationship(
-        "HistorialReproduccion",
-        back_populates="pista",
-        passive_deletes=True
+    ruta_archivo = Column(
+        Text,
+        nullable=False
     )
 
-    playlists_pista = relationship(
-        "PlaylistPista",
-        back_populates="pista",
-        passive_deletes=True
+    ruta_portada = Column(
+        Text,
+        nullable=True
     )
+
+    portada_datos = deferred(Column(
+        LargeBinary,
+        nullable=True
+    ))
+
+    portada_tipo = Column(
+        String(80),
+        nullable=True
+    )
+
+    formato = Column(
+        String(20),
+        nullable=False
+    )
+
+    fecha_carga = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    # --------------------------------------------------------
+    # RESTRICCIONES
+    # --------------------------------------------------------
+
+    __table_args__ = (
+        UniqueConstraint(
+            "id_pista",
+            "fk_id_usuario",
+            name="uq_pista_id_usuario"
+        ),
+    )
+
+
+# ============================================================
+# END MODEL: PISTA
+# ============================================================

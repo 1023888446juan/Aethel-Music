@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 
 import "./styles/App.css";
 
@@ -16,7 +16,7 @@ import Perfil from "./pages/perfil";
 
 import logoTri from "./assets/img/Logotri.png";
 import logoText from "./assets/img/Logotext.png";
-import carpeta from "./assets/img/carp.png";
+import carpeta from "./assets/img/Albumes/Album.png";
 
 function Inicio() {
 
@@ -287,71 +287,35 @@ function Inicio() {
     );
 }
 
-function App() {
+function AppLayout() {
+    const location = useLocation();
+    const isHome = location.pathname === "/home";
 
     return (
-
-        <BrowserRouter>
-
-            <div className="app-layout">
-
-                <Navbar />
-
-                <div className="page-content">
-
-                    <Routes>
-
-                        <Route
-                            path="/"
-                            element={<Inicio />}
-                        />
-
-                        <Route
-                            path="/home"
-                            element={<Home />}
-                        />
-
-                        <Route
-                            path="/consol"
-                            element={<Consol />}
-                        />
-
-                        <Route
-                            path="/albumes"
-                            element={<Albumes />}
-                        />
-
-                        <Route
-                            path="/config"
-                            element={<Config />}
-                        />
-
-                        <Route
-                            path="/usuario"
-                            element={<Usuario />}
-                        />
-
-                        <Route
-                            path="/iniciar-sesion"
-                            element={<IniciarSesion />}
-                        />
-
-                        <Route
-                            path="/registro"
-                            element={<Registro />}
-                        />
-
-                        <Route 
-                            path="/perfil" 
-                            element={<Perfil />} 
-                        />
-
-                    </Routes>
-
-                </div>
-
+        <div className="app-layout">
+            <Navbar />
+            <div className={`page-content ${isHome ? "" : "with-global-player"}`}>
+                <Routes>
+                    <Route path="/" element={<Inicio />} />
+                    <Route path="/home" element={null} />
+                    <Route path="/consol" element={<Consol />} />
+                    <Route path="/albumes" element={<Albumes />} />
+                    <Route path="/config" element={<Config />} />
+                    <Route path="/usuario" element={<Usuario />} />
+                    <Route path="/iniciar-sesion" element={<IniciarSesion />} />
+                    <Route path="/registro" element={<Registro />} />
+                    <Route path="/perfil" element={<Perfil />} />
+                </Routes>
+                <Home compact={!isHome} />
             </div>
+        </div>
+    );
+}
 
+function App() {
+    return (
+        <BrowserRouter>
+            <AppLayout />
         </BrowserRouter>
     );
 }

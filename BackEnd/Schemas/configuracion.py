@@ -1,18 +1,73 @@
-from pydantic import BaseModel, ConfigDict
+# =============================================================
+# AETHEL MUSIC
+# SCHEMAS: CONFIGURACION
+# =============================================================
+
+from datetime import datetime
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field
+)
 
 
-class ConfiguracionBase(BaseModel):
-    color_configuracion: str | None = None
-    idioma_configuracion: str | None = None
-    notificacion_configuracion: bool = True
+# =============================================================
+# CONFIGURATION CREATE
+# =============================================================
+
+class ConfiguracionCreate(BaseModel):
+
+    tema: str = Field(
+        default="oscuro"
+    )
+
+    escala_ui: int = Field(
+        default=100,
+        ge=50,
+        le=200
+    )
 
 
-class ConfiguracionCreate(ConfiguracionBase):
-    fk_id_usuario: int
+# =============================================================
+# CONFIGURATION UPDATE
+# =============================================================
+
+class ConfiguracionUpdate(BaseModel):
+
+    tema: str = Field(
+        ...,
+        pattern="^(oscuro|claro)$"
+    )
+
+    escala_ui: int = Field(
+        ...,
+        ge=50,
+        le=200
+    )
 
 
-class ConfiguracionResponse(ConfiguracionBase):
+# =============================================================
+# CONFIGURATION RESPONSE
+# =============================================================
+
+class ConfiguracionResponse(BaseModel):
+
     id_configuracion: int
+
     fk_id_usuario: int
 
-    model_config = ConfigDict(from_attributes=True)
+    tema: str
+
+    escala_ui: int
+
+    fecha_actualizacion: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+
+# =============================================================
+# END SCHEMAS: CONFIGURACION
+# =============================================================

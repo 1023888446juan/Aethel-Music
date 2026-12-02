@@ -1,5 +1,5 @@
 /* =========================================================
-   1. VARIABLES DE TEMA (SOLO PALETAS DE COLOR)
+1. VARIABLES DE TEMA (SOLO PALETAS DE COLOR)
    ========================================================= */
 
 :root,
@@ -152,7 +152,7 @@
 
 
 /* =========================================================
-   2. CONTENEDOR Y FONDO
+2. CONTENEDOR Y FONDO
    ========================================================= */
 
 .albumes-container {
@@ -249,7 +249,7 @@
 
 
 /* =========================================================
-   3. CONTENIDO PRINCIPAL Y SCROLLBAR
+3. CONTENIDO PRINCIPAL Y SCROLLBAR
    ========================================================= */
 
 .albumes-content {
@@ -291,10 +291,13 @@
 
 
 /* =========================================================
-   4. HEADER Y BOTONES DE ACCIÓN
+4. HEADER Y BOTONES DE ACCIÓN
    ========================================================= */
 
 .albumes-header {
+    position: relative;
+    z-index: 30;
+
     display: flex;
 
     align-items: flex-end;
@@ -310,6 +313,9 @@
 }
 
 .albumes-header-buttons {
+    position: relative;
+    z-index: 35;
+
     display: flex;
 
     align-items: center;
@@ -539,9 +545,147 @@
     animation: uploadArrowBounce 2.2s ease-in-out infinite;
 }
 
+/* Menú desplegable de selección de playlist al lado del botón */
+.upload-dropdown-anchor {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    z-index: 40;
+}
+
+.upload-playlist-menu {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 12px);
+    transform: translateY(-50%);
+    z-index: 2000;
+    width: 300px;
+    max-width: calc(100vw - 40px);
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(28, 28, 36, 0.99), rgba(19, 20, 26, 0.99));
+    border: 1px solid rgba(205, 147, 252, 0.34);
+    box-shadow: 0 24px 65px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(14px);
+    overflow: hidden;
+    animation: uploadMenuSideIn 0.18s ease-out;
+}
+
+@keyframes uploadMenuSideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-50%) translateX(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+    }
+}
+
+.albumes-container[data-theme="light"] .upload-playlist-menu,
+.albumes-main[data-theme="light"] .upload-playlist-menu,
+:root[data-theme="light"] .upload-playlist-menu {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.99), rgba(244, 241, 252, 0.99));
+    border-color: rgba(137, 66, 214, 0.32);
+    color: #181624;
+    box-shadow: 0 24px 65px rgba(56, 38, 94, 0.22);
+}
+
+.upload-playlist-menu-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: calc(10px * var(--cfg-text-scale, 1));
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--alb-subtitle);
+}
+
+.albumes-container[data-theme="light"] .upload-playlist-menu-header,
+:root[data-theme="light"] .upload-playlist-menu-header {
+    border-bottom-color: rgba(120, 108, 165, 0.18);
+}
+
+.upload-playlist-list {
+    max-height: 270px;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.upload-playlist-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--alb-text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.upload-playlist-item:hover,
+.upload-playlist-item.is-selected {
+    background: rgba(205, 147, 252, 0.14);
+    border-color: rgba(205, 147, 252, 0.32);
+}
+
+.upload-playlist-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.upload-playlist-item-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.upload-playlist-item-info strong {
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.upload-playlist-item-info span {
+    font-size: calc(11px * var(--cfg-text-scale, 1));
+    color: var(--alb-text-muted);
+}
+
+.upload-playlist-empty {
+    padding: 18px 16px;
+    text-align: center;
+}
+
+.upload-playlist-empty p {
+    margin: 0 0 12px;
+    font-size: calc(12px * var(--cfg-text-scale, 1));
+    color: var(--alb-text-muted);
+}
+
+.upload-playlist-create-btn {
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, var(--alb-accent-purple), var(--alb-accent-blue));
+    color: #ffffff;
+    font-size: calc(11px * var(--cfg-text-scale, 1));
+    font-weight: 700;
+    cursor: pointer;
+}
+
 
 /* =========================================================
-   5. SECCIONES, FAVORITAS Y GRID DE PLAYLISTS
+5. SECCIONES, FAVORITAS Y GRID DE PLAYLISTS
    ========================================================= */
 
 .album-section {
@@ -823,65 +967,7 @@
 }
 
 .favorite-icon {
-    position: absolute;
-
-    top: 50%;
-    left: 50%;
-
-    width: 58px;
-    height: 58px;
-
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 50%;
-
-    background: var(--alb-fav-icon-bg);
-
-    backdrop-filter:
-        blur(8px);
-
-    transform:
-        translate(
-            -50%,
-            -50%
-        );
-
-    box-shadow:
-        0 10px 30px
-        rgba(
-            0,
-            0,
-            0,
-            0.3
-        );
-
-    transition:
-        transform 0.3s ease,
-        background 0.3s ease,
-        box-shadow 0.3s ease;
-}
-
-.favorite-card:hover .favorite-icon {
-    transform:
-        translate(
-            -50%,
-            -50%
-        )
-        scale(1.08);
-
-    background: var(--alb-fav-icon-hover-bg);
-
-    box-shadow:
-        0 0 25px
-        rgba(
-            205,
-            147,
-            252,
-            0.18
-        );
+    display: none !important;
 }
 
 .favorite-icon::before,
@@ -892,17 +978,7 @@
 }
 
 .favorite-icon img {
-    display: block;
-
-    width: 28px;
-    height: 28px;
-
-    object-fit: contain;
-}
-
-.albumes-container[data-theme="light"] .favorite-icon img,
-:root[data-theme="light"] .favorite-icon img {
-    filter: invert(0.85);
+    display: none !important;
 }
 
 .favorite-info {
@@ -1374,7 +1450,7 @@
 
 
 /* =========================================================
-   6. ANIMACIONES
+6. ANIMACIONES
    ========================================================= */
 
 @keyframes albumBackgroundGlow {
@@ -1476,7 +1552,7 @@
 
 
 /* =========================================================
-   7. RESPONSIVE
+7. RESPONSIVE
    ========================================================= */
 
 @media (max-width: 1200px) {
@@ -1549,6 +1625,15 @@
         width: 100%;
     }
 
+    .upload-playlist-menu {
+        top: calc(100% + 10px);
+        right: 0;
+        left: 0;
+        width: 100%;
+        transform: none;
+        animation: none;
+    }
+
     .favorite-card {
         flex-direction: column;
 
@@ -1605,4 +1690,792 @@
 .albumes-container[data-theme="light"] .favorite-image svg,
 .albumes-main[data-theme="light"] .favorite-image svg {
     filter: brightness(0) saturate(100%);
+}
+
+/* Modal de colección Favoritas con cierre funcional */
+.favorites-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(8,8,15,.65); backdrop-filter: blur(8px); }
+.favorites-modal { position: relative; width: min(650px, 100%); max-height: 80vh; overflow: auto; padding: 30px; border: 1px solid rgba(205,147,252,.3); border-radius: 22px; background: var(--album-card-bg, #24232e); color: var(--album-text, #fff); box-shadow: 0 25px 80px rgba(0,0,0,.5); }
+.favorites-modal-close { position: absolute; top: 12px; right: 16px; border: 0; background: transparent; color: inherit; font-size: 30px; cursor: pointer; }
+.favorites-modal-list { list-style: none; padding: 0; margin: 20px 0 0; }
+.favorites-modal-list li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(150,150,150,.2); }
+.favorites-modal-list li span { opacity: .7; }
+
+
+/* =========================================================
+8. PULIDO VISUAL Y ACCESIBILIDAD DE TARJETAS
+   ========================================================= */
+
+.album-card {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.album-card:focus-visible,
+.favorite-card:focus-visible {
+    outline: 2px solid var(--alb-accent-purple);
+    outline-offset: 3px;
+}
+
+.album-card:hover .album-image {
+    transform: scale(1.03);
+    transition: transform 0.45s ease;
+}
+
+.album-image {
+    transition: transform 0.45s ease;
+}
+
+.favorite-card {
+    padding-right: 18px;
+}
+
+.favorite-card::after {
+    opacity: 0.12;
+}
+
+/* =========================================================
+9. ESTILOS DE VENTANAS FLOTANTES, MENÚS Y BOTONES DE ÁLBUMES
+   ========================================================= */
+
+.album-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(8, 9, 14, 0.72);
+    backdrop-filter: blur(10px);
+    animation: albumFadeIn 0.2s ease-out;
+}
+
+@keyframes albumFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.album-modal-card {
+    position: relative;
+    width: min(720px, 100%);
+    max-height: 86vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+    background: linear-gradient(155deg, rgba(28, 28, 36, 0.98), rgba(20, 21, 27, 0.99));
+    border: 1px solid rgba(205, 147, 252, 0.24);
+    color: var(--alb-text, #ffffff);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    animation: albumModalSlide 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.album-config-modal {
+    width: min(540px, 100%);
+    overflow-y: auto;
+}
+
+@keyframes albumModalSlide {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.album-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 26px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.album-modal-eyebrow {
+    display: block;
+    font-size: calc(10px * var(--cfg-text-scale, 1));
+    letter-spacing: 2.5px;
+    color: var(--alb-subtitle, rgba(205, 147, 252, 0.8));
+    margin-bottom: 4px;
+}
+
+.album-modal-header h3 {
+    margin: 0;
+    font-family: "Oswald", sans-serif;
+    font-size: calc(26px * var(--cfg-text-scale, 1));
+    font-weight: 500;
+    letter-spacing: 1px;
+    color: var(--alb-text, #ffffff);
+}
+
+.album-modal-close {
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--alb-text, #ffffff);
+    font-size: calc(22px * var(--cfg-text-scale, 1));
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.album-modal-close:hover {
+    background: rgba(205, 147, 252, 0.2);
+    transform: rotate(90deg);
+}
+/* Restauración del botón principal para crear playlists */
+.albumes-header-buttons > .create-album-button {
+    position: relative;
+    isolation: isolate;
+    min-height: 54px;
+    padding: 0 24px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 14px;
+    background: linear-gradient(135deg, #d7a1ff 0%, #a47df7 48%, #7799ff 100%);
+    color: #ffffff;
+    font-size: calc(12px * var(--cfg-text-scale, 1));
+    font-weight: 700;
+    letter-spacing: 1.15px;
+    text-shadow: 0 1px 4px rgba(40, 24, 70, 0.35);
+    box-shadow: 0 10px 28px rgba(151, 111, 239, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.albumes-header-buttons > .create-album-button > span {
+    position: relative;
+    z-index: 1;
+}
+
+.albumes-header-buttons > .create-album-button > .create-icon {
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.2);
+    font-size: calc(22px * var(--cfg-text-scale, 1));
+}
+
+.albumes-header-buttons > .create-album-button:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.1);
+    box-shadow: 0 14px 34px rgba(151, 111, 239, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.albumes-header-buttons > .create-album-button:focus-visible {
+    outline: 3px solid rgba(215, 161, 255, 0.75);
+    outline-offset: 3px;
+}
+/* Modal compacto para crear una playlist */
+.album-create-modal {
+    width: min(480px, calc(100vw - 32px));
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.album-create-modal .album-modal-header {
+    flex-shrink: 0;
+    padding: 16px 20px;
+}
+
+.album-create-modal .album-modal-header h3 {
+    font-size: calc(22px * var(--cfg-text-scale, 1));
+}
+
+.album-create-modal .album-config-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px 24px 24px;
+}
+
+.album-create-modal .album-config-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.album-create-modal .album-config-preview {
+    display: block;
+    width: 118px;
+    height: 118px;
+    flex: 0 0 118px;
+    object-fit: cover;
+    border: 1px solid rgba(205, 147, 252, 0.32);
+    border-radius: 14px;
+}
+
+.album-create-modal .album-upload-cover-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid rgba(205, 147, 252, 0.35);
+    border-radius: 10px;
+    background: rgba(205, 147, 252, 0.12);
+    color: var(--alb-text, #fff);
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+    cursor: pointer;
+}
+
+.album-create-modal .album-field-label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--alb-text, #fff);
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+}
+
+.album-create-modal .album-field-label input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 13px;
+    border: 1px solid rgba(205, 147, 252, 0.25);
+    border-radius: 10px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--alb-text, #fff);
+    font: inherit;
+}
+
+.album-create-modal .album-field-label input:focus {
+    border-color: rgba(205, 147, 252, 0.75);
+    box-shadow: 0 0 0 3px rgba(205, 147, 252, 0.13);
+}
+
+.album-create-modal .album-error-text {
+    margin: 0;
+    color: #ff8798;
+}
+
+.album-create-modal .album-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+.album-create-modal .album-modal-actions button {
+    min-height: 42px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.album-create-modal .album-cancel-btn {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--alb-text, #fff);
+}
+
+.album-create-modal .album-save-btn {
+    background: linear-gradient(135deg, #cd93fc, #7c99f8);
+    color: #fff;
+}
+
+.album-create-modal .album-modal-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 500px) {
+    .album-create-modal {
+        width: calc(100vw - 24px);
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+    }
+
+    .album-create-modal .album-modal-header {
+        padding: 14px 16px;
+    }
+
+    .album-create-modal .album-config-form {
+        gap: 13px;
+        padding: 16px;
+    }
+
+    .album-create-modal .album-config-preview {
+        width: 96px;
+        height: 96px;
+        flex-basis: 96px;
+    }
+
+    .album-create-modal .album-modal-actions button {
+        flex: 1;
+        padding: 0 10px;
+    }
+}
+/* Ventana compacta y desplazable de canciones de playlists/favoritas */
+.album-songs-modal {
+    width: min(720px, calc(100vw - 40px));
+    height: min(760px, calc(100vh - 40px));
+    height: min(760px, calc(100dvh - 40px));
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+}
+
+.album-songs-modal-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-shrink: 0;
+    padding: 20px 64px 20px 22px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.album-songs-cover-wrap,
+.album-songs-cover {
+    width: 96px;
+    height: 96px;
+    flex: 0 0 96px;
+}
+
+.album-songs-cover {
+    display: block;
+    object-fit: cover;
+    border: 1px solid rgba(205, 147, 252, 0.28);
+    border-radius: 14px;
+}
+
+.album-songs-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.album-songs-meta h3 {
+    margin: 3px 0 4px;
+    overflow-wrap: anywhere;
+    font-family: "Oswald", sans-serif;
+    font-size: calc(23px * var(--cfg-text-scale, 1));
+    font-weight: 500;
+    color: var(--alb-text, #fff);
+}
+
+.album-songs-meta p {
+    margin: 0 0 6px;
+    color: var(--alb-text-muted, #aaa7ba);
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+}
+
+.album-song-count {
+    color: var(--alb-subtitle, #cd93fc);
+    font-size: calc(12px * var(--cfg-text-scale, 1));
+}
+
+.album-songs-modal .album-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    flex: 0 0 38px;
+}
+
+.album-songs-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    padding: 14px 22px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.album-songs-toolbar .album-search-input {
+    min-width: 0;
+    min-height: 42px;
+    flex: 1;
+    padding: 0 13px;
+    border: 1px solid rgba(205, 147, 252, 0.22);
+    border-radius: 10px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--alb-text, #fff);
+    font: inherit;
+}
+
+.album-songs-toolbar .album-search-input:focus {
+    border-color: rgba(205, 147, 252, 0.7);
+    box-shadow: 0 0 0 3px rgba(205, 147, 252, 0.12);
+}
+
+.album-songs-toolbar-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.album-songs-toolbar-actions button,
+.album-picker-add-btn {
+    min-height: 40px;
+    padding: 0 13px;
+    border: 1px solid rgba(205, 147, 252, 0.3);
+    border-radius: 9px;
+    background: rgba(205, 147, 252, 0.12);
+    color: var(--alb-text, #fff);
+    font: inherit;
+    cursor: pointer;
+}
+
+.album-songs-modal .album-picker-box {
+    flex: 0 0 auto;
+    max-height: 220px;
+    overflow-y: auto;
+    margin: 0 22px;
+    padding: 12px;
+    border: 1px solid rgba(205, 147, 252, 0.18);
+    border-radius: 10px;
+}
+
+.album-songs-modal .album-picker-list {
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.album-songs-list {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 22px 18px;
+}
+
+.album-track-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 11px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.album-track-play-btn,
+.album-track-remove-btn {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(205, 147, 252, 0.25);
+    border-radius: 50%;
+    background: rgba(205, 147, 252, 0.1);
+    color: var(--alb-text, #fff);
+    cursor: pointer;
+}
+
+.album-track-play-btn img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+}
+
+.album-track-index {
+    width: 24px;
+    flex: 0 0 24px;
+    color: var(--alb-text-muted, #aaa7ba);
+    text-align: center;
+}
+
+.album-track-info {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+}
+
+.album-track-title,
+.album-track-artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-track-title { color: var(--alb-text, #fff); font-weight: 600; }
+.album-track-artist { color: var(--alb-text-muted, #aaa7ba); font-size: calc(12px * var(--cfg-text-scale, 1)); }
+.album-track-remove-btn { font-size: 22px; }
+.album-track-row.is-active .album-track-title { color: #cd93fc; }
+.album-status-msg,
+.album-songs-list .album-error-text { padding: 18px 4px; }
+
+@media (max-width: 600px) {
+    .album-modal-backdrop { padding: 10px; }
+
+    .album-songs-modal {
+        width: calc(100vw - 20px);
+        height: calc(100vh - 20px);
+        height: calc(100dvh - 20px);
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        border-radius: 16px;
+    }
+
+    .album-songs-modal-top {
+        gap: 12px;
+        padding: 16px 54px 16px 16px;
+    }
+
+    .album-songs-cover-wrap,
+    .album-songs-cover {
+        width: 72px;
+        height: 72px;
+        flex-basis: 72px;
+    }
+
+    .album-songs-meta h3 { font-size: calc(19px * var(--cfg-text-scale, 1)); }
+    .album-songs-meta p { font-size: calc(12px * var(--cfg-text-scale, 1)); }
+    .album-songs-toolbar { align-items: stretch; flex-direction: column; padding: 12px 16px; }
+    .album-songs-toolbar-actions { width: 100%; }
+    .album-songs-toolbar-actions button { flex: 1; }
+    .album-songs-modal .album-picker-box { margin: 0 16px; }
+    .album-songs-list { padding: 4px 16px 14px; }
+    .album-track-row { gap: 8px; }
+}
+/* Ventana compacta para configurar una playlist */
+.album-config-modal {
+    width: min(460px, calc(100vw - 48px));
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.album-config-modal .album-modal-header {
+    flex-shrink: 0;
+    padding: 16px 20px;
+}
+
+.album-config-modal .album-modal-header h3 {
+    font-size: calc(22px * var(--cfg-text-scale, 1));
+    text-align: left;
+}
+
+.album-config-modal .album-modal-heading {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+.album-config-modal .album-modal-album-name {
+    margin: 3px 0 0;
+    overflow: hidden;
+    color: var(--alb-subtitle, rgba(205, 147, 252, 0.8));
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-config-modal .album-config-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 18px 20px 20px;
+}
+
+.album-config-modal .album-config-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.album-config-modal .album-config-preview {
+    width: 92px;
+    height: 92px;
+    flex: 0 0 92px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+.album-config-modal .album-upload-cover-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid rgba(205, 147, 252, 0.35);
+    border-radius: 10px;
+    background: rgba(205, 147, 252, 0.12);
+    color: var(--alb-text, #fff);
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+    cursor: pointer;
+}
+
+.album-config-modal .album-field-label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--alb-text, #fff);
+    font-size: calc(13px * var(--cfg-text-scale, 1));
+}
+
+.album-config-modal .album-field-label input {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid rgba(205, 147, 252, 0.25);
+    border-radius: 9px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--alb-text, #fff);
+    font: inherit;
+}
+
+.album-config-modal .album-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 2px;
+}
+
+.album-config-modal .album-save-group {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.album-config-modal .album-modal-actions button {
+    min-height: 40px;
+    padding: 0 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: calc(12px * var(--cfg-text-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.album-config-modal .album-modal-actions button:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.album-config-modal .album-delete-btn {
+    border-color: rgba(255, 112, 132, 0.3);
+    background: rgba(255, 92, 118, 0.12);
+    color: #ffb1bd;
+}
+
+.album-config-modal .album-delete-btn:hover:not(:disabled) {
+    border-color: rgba(255, 112, 132, 0.65);
+    background: rgba(255, 92, 118, 0.2);
+    box-shadow: 0 6px 18px rgba(255, 72, 110, 0.16);
+}
+
+.album-config-modal .album-delete-confirm-btn {
+    background: linear-gradient(135deg, #e84f70, #ad3158);
+    color: #fff;
+    box-shadow: 0 5px 16px rgba(232, 79, 112, 0.24);
+}
+
+.album-config-modal .album-delete-confirm-btn:hover:not(:disabled) {
+    box-shadow: 0 8px 20px rgba(232, 79, 112, 0.36);
+}
+
+.album-config-modal .album-cancel-btn {
+    border-color: rgba(205, 147, 252, 0.26) !important;
+    background: rgba(205, 147, 252, 0.1);
+    color: var(--alb-text, #fff);
+}
+
+.album-config-modal .album-cancel-btn:hover:not(:disabled) {
+    background: rgba(205, 147, 252, 0.18);
+    box-shadow: 0 5px 16px rgba(205, 147, 252, 0.14);
+}
+
+.album-config-modal .album-save-btn {
+    background: linear-gradient(135deg, #cd93fc, #7c99f8);
+    color: #fff;
+    box-shadow: 0 5px 18px rgba(124, 153, 248, 0.28);
+}
+
+.album-config-modal .album-save-btn:hover:not(:disabled) {
+    box-shadow: 0 8px 22px rgba(124, 153, 248, 0.4);
+}
+
+.album-config-modal .album-modal-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 500px) {
+    .album-modal-backdrop { padding: 12px; }
+
+    .album-config-modal {
+        width: calc(100vw - 24px);
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        border-radius: 16px;
+    }
+
+    .album-config-modal .album-modal-header { padding: 14px 16px; }
+    .album-config-modal .album-config-form { gap: 12px; padding: 15px 16px 16px; }
+    .album-config-modal .album-config-preview { width: 78px; height: 78px; flex-basis: 78px; }
+    .album-config-modal .album-modal-actions { align-items: stretch; }
+    .album-config-modal .album-delete-btn,
+    .album-config-modal .album-delete-confirm-btn { flex: 1 1 100%; }
+    .album-config-modal .album-save-group { width: 100%; margin-left: 0; }
+    .album-config-modal .album-save-group button { flex: 1; }
+}
+
+
+/* Keep album dialogs and floating menus inside the available viewport. */
+.album-modal-backdrop,
+.favorites-modal-backdrop {
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.album-modal-card {
+    max-height: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+}
+
+.album-create-modal,
+.album-config-modal {
+    max-height: calc(100dvh - 24px);
+}
+
+.favorites-modal {
+    width: min(650px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.upload-playlist-menu {
+    max-height: min(70dvh, 520px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+@media (max-width: 750px) {
+    .upload-playlist-menu {
+        right: 0;
+        left: 0;
+        width: 100%;
+        max-width: 100%;
+    }
 }

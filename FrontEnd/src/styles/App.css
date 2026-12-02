@@ -1990,3 +1990,39 @@ body {
             0.01ms !important;
     }
 }
+
+/* Responsive viewport sizing and the persistent player reservation. */
+.app-layout {
+    height: 100vh;
+    height: 100dvh;
+}
+
+.page-content {
+    height: calc(100dvh - 80px);
+}
+
+.page-content.with-global-player {
+    height: calc(100dvh - 80px - 112px - env(safe-area-inset-bottom, 0px));
+    flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+    .app-layout > .navbar {
+        height: 70px;
+        min-height: 70px;
+    }
+
+    .page-content {
+        height: calc(100dvh - 70px);
+    }
+
+    .page-content.with-global-player {
+        height: calc(100dvh - 70px - 112px - env(safe-area-inset-bottom, 0px));
+    }
+}
+
+@media (max-width: 700px) {
+    .page-content.with-global-player {
+        height: calc(100dvh - 70px - 138px - env(safe-area-inset-bottom, 0px));
+    }
+}

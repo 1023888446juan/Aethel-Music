@@ -4,7 +4,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL } from "../../services/api";
+import { api } from "../../services/api";
 import "../../styles/interfaces_navbar/iniciar_sesion.css";
 
 const STORAGE_KEYS = {
@@ -87,52 +87,15 @@ function FormularioIni() {
         setCargando(true);
 
         try {
-            const respuesta = await fetch(
-                `${API_URL}/api/auth/login`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        correo: correo,
-                        password: password
-                    })
-                }
-            );
+            await api.login(correo, password);
 
-            const datos = await respuesta.json();
-
-            if (!respuesta.ok) {
-                setError(
-                    datos.detail || "Correo o contraseña incorrectos."
-                );
-                return;
-            }
-
-            if (!datos.access_token) {
-                setError("El servidor no devolvió el token de acceso. Inténtalo nuevamente.");
-                return;
-            }
-
-            // Guardar la sesión antes de navegar para que Perfil y las demás
-            // pantallas puedan autenticar sus peticiones desde el primer render.
-            localStorage.setItem("token", datos.access_token);
-            localStorage.setItem("token_type", datos.token_type || "bearer");
-            localStorage.setItem(
-                "usuario",
-                JSON.stringify(datos.usuario || {})
-            );
-
-            navigate("/perfil", { replace: true });
+            navigate("/perfil");
         } catch (err) {
             console.error(
                 "Error al conectar con el backend:",
                 err
             );
-            setError(
-                "No se pudo conectar con el servidor. Verifica que FastAPI esté ejecutándose."
-            );
+            setError(err.message || "No se pudo conectar con el servidor.");
         } finally {
             setCargando(false);
         }
